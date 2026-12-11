@@ -1,4 +1,4 @@
-﻿# BRONE V2 Battery Management System
+# BRONE V2 Battery Management System
 
 Native ESP-IDF firmware for the BRONE V2 power board. The ESP32-S3 reads the
 INA3221 and DS18B20 sensors, manages four MOSFET load switches, and hosts a
@@ -37,6 +37,13 @@ calibration remain on the USB console.
 To change the password, send `wifi password <new-password>` over USB, using
 8–63 printable ASCII characters. Restart the board after it confirms the save,
 then reconnect. Send `help` to list the other USB commands.
+
+## Open the USB dashboard
+
+Open [`index.html`](index.html) in Chrome or Edge. Close any serial monitor using
+the same port, connect the ESP32-S3 over USB, and click **Hubungkan USB**.
+Select the board's serial port and leave the baud rate at **115200**. The page
+requests JSON telemetry automatically and works offline.
 
 ## Record telemetry
 

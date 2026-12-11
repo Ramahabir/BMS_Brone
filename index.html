@@ -1,0 +1,2677 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor daya · BRONE V2</title>
+  <style>
+:root {
+  --bg: #0b0f17;
+  --bg-elev: #111827;
+  --bg-panel: #161f31;
+  --border: #24314a;
+  --text: #e5edf8;
+  --muted: #8b9bb8;
+  --cyan: #38bdf8;
+  --green: #22c55e;
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --blue: #60a5fa;
+  --radius: 12px;
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", "Fira Code", monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top right, #132038 0%, var(--bg) 52%);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  min-height: 100vh;
+}
+
+/* TOPBAR */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: rgba(11, 15, 23, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0ea5e9, #22c55e);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-ver {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--cyan);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* MODE SWITCHER */
+.mode-switcher {
+  display: inline-flex;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 4px;
+}
+
+.mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12.5px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.18s ease;
+}
+
+.mode-btn .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #475569;
+}
+
+.mode-btn:hover { color: var(--text); }
+
+.mode-btn.active-default {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.45);
+}
+.mode-btn.active-default .dot {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+
+.mode-btn.active-manual {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.5);
+}
+.mode-btn.active-manual .dot {
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+
+/* CONNECTION CONTROLS */
+.conn-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.select-compact, .input {
+  background: var(--bg-elev);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  outline: none;
+}
+.input:focus, .select-compact:focus {
+  border-color: var(--cyan);
+}
+.input:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  border: 1px solid var(--border);
+}
+
+.status-pill .pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.pill-offline { background: rgba(100, 116, 139, 0.15); color: var(--muted); }
+.pill-offline .pulse { background: #64748b; }
+
+.pill-online { background: rgba(34, 197, 94, 0.16); color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
+.pill-online .pulse { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+.pill-demo { background: rgba(96, 165, 250, 0.16); color: #93c5fd; border-color: rgba(96, 165, 250, 0.4); }
+.pill-demo .pulse { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+
+/* ALERT BANNER */
+.alert-banner {
+  margin: 14px 20px 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.alert-banner.hidden { display: none; }
+.alert-banner.info { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+.alert-banner.warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
+.alert-banner.danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.55); color: #fecaca; }
+
+/* LAYOUT */
+.container {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 16px 20px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+/* KPI GRID */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 1200px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.card-head h2 {
+  margin: 3px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ch-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  display: inline-block;
+}
+.ch1 { background: rgba(56, 189, 248, 0.15); color: var(--cyan); }
+.ch2 { background: rgba(34, 197, 94, 0.15); color: var(--green); }
+.ch3 { background: rgba(245, 158, 11, 0.15); color: var(--amber); }
+.ch-sys { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+
+.src-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.src-offline { background: rgba(100, 116, 139, 0.18); color: var(--muted); }
+.src-bat { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+.src-psu { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.55); }
+.src-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); }
+.src-crit { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.55); }
+
+.big-metrics {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+
+.metric-main.right { text-align: right; }
+
+.metric-val {
+  font-family: var(--font-mono);
+  font-size: 27px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.accent-cyan { color: var(--cyan); }
+.accent-green { color: var(--green); }
+.accent-amber { color: var(--amber); }
+
+.metric-unit {
+  font-size: 13px;
+  color: var(--muted);
+  margin-left: 3px;
+}
+
+.metric-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  margin-top: 2px;
+}
+
+.mini-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 9px 10px;
+  background: var(--bg-panel);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.mini-row span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.mini-row strong {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.txt-on { color: var(--green); }
+.txt-off { color: #94a3b8; }
+.txt-warn { color: var(--amber); }
+.txt-crit { color: var(--red); }
+.txt-muted { color: var(--muted); }
+
+/* DoD PROGRESS BAR */
+.dod-block { margin-top: auto; }
+.dod-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.dod-labels strong { color: var(--text); font-family: var(--font-mono); }
+
+.progress-track {
+  position: relative;
+  height: 10px;
+  background: #1e293b;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #22c55e, #38bdf8);
+  transition: width 0.25s ease, background 0.25s ease;
+}
+.progress-fill.fill-warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.progress-fill.fill-crit { background: linear-gradient(90deg, #ef4444, #f97316); }
+.progress-fill.fill-amber { background: linear-gradient(90deg, #38bdf8, #f59e0b); }
+
+.tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.tick-crit { background: rgba(239, 68, 68, 0.9); }
+
+.dod-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 3px;
+  font-family: var(--font-mono);
+}
+
+/* HEALTH CARD */
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.health-item {
+  background: var(--bg-panel);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.health-item span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.health-item strong {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.status-flags {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.flag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.flag-label {
+  font-size: 11.5px;
+  color: var(--muted);
+  min-width: 56px;
+}
+.badge-list {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.mini-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #1e293b;
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+}
+.mini-badge.ok { background: rgba(34, 197, 94, 0.14); color: #86efac; }
+.mini-badge.warn { background: rgba(245, 158, 11, 0.2); color: #fde68a; }
+.mini-badge.crit { background: rgba(239, 68, 68, 0.24); color: #fecaca; }
+
+/* CHARTS */
+.charts-section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 960px) {
+  .charts-section { grid-template-columns: 1fr; }
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.chart-header h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.legend {
+  display: flex;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.lg-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.lg-dot.c1 { background: var(--cyan); }
+.lg-dot.c2 { background: var(--green); }
+.lg-dot.c3 { background: var(--amber); }
+
+.chart-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sample-counter {
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+canvas {
+  width: 100%;
+  height: 190px;
+  display: block;
+  background: #0d1320;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+}
+
+/* TABS & WORKSPACE */
+.workspace-card { padding: 0; overflow: hidden; }
+.tabs-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 14px 0;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 10px 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s ease;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active {
+  color: var(--cyan);
+  border-bottom-color: var(--cyan);
+}
+
+.tab-mode-hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  padding-bottom: 8px;
+}
+
+.tab-pane { display: none; padding: 16px; }
+.tab-pane.active { display: block; }
+
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+
+.panel-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+}
+.panel-box h3, .panel-box h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.panel-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.panel-title-row h3 { margin: 0; }
+
+.manual-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--muted);
+}
+.manual-badge.unlocked {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+
+/* SWITCH CARDS */
+.switch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+@media (max-width: 600px) { .switch-grid { grid-template-columns: 1fr; } }
+
+.sw-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.sw-card small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.sw-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.led {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  min-width: 34px;
+  text-align: center;
+}
+.led.on { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.5); }
+.led.off { background: rgba(100, 116, 139, 0.2); color: #94a3b8; }
+
+.quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.test-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 14px 0;
+}
+
+/* BUTTONS */
+.btn {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text);
+  background: #1e293b;
+  transition: all 0.15s ease;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.14); transform: translateY(-1px); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+.btn-sm { padding: 5px 9px; font-size: 11.5px; }
+
+.btn-primary { background: #0284c7; color: #fff; }
+.btn-success { background: #16a34a; color: #fff; }
+.btn-danger  { background: #dc2626; color: #fff; }
+.btn-warn    { background: #d97706; color: #fff; }
+.btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
+.btn-ghost   { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; }
+.btn-on      { background: rgba(34, 197, 94, 0.2); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+.btn-off     { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+.btn-recording { background: rgba(239, 68, 68, 0.24); border-color: var(--red); color: #fecaca; }
+
+/* SETTINGS */
+.settings-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.settings-toolbar h3 { margin: 0 0 4px; }
+.section-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.section-note code {
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--cyan);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 900px) { .settings-grid { grid-template-columns: 1fr; } }
+
+.form-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+.form-row label {
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+.form-row .input {
+  width: 118px;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.btn-group { display: flex; gap: 6px; }
+
+.info-callout {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  font-size: 11.5px;
+  color: #bae6fd;
+  line-height: 1.45;
+}
+
+.cal-row {
+  display: grid;
+  grid-template-columns: 1fr 125px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+/* CONSOLE */
+.console-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.console-output {
+  background: #070b12;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  height: 290px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.log-line { white-space: pre-wrap; word-break: break-word; }
+.log-rx { color: #cbd5e1; }
+.log-tx { color: var(--cyan); }
+.log-sys { color: var(--amber); }
+.log-err { color: var(--red); }
+.log-ts { color: #64748b; margin-right: 6px; }
+
+.console-input-row {
+  display: flex;
+  gap: 8px;
+}
+.console-input-row .input {
+  flex: 1;
+  font-family: var(--font-mono);
+}
+
+/* Dashboard layout */
+:root {
+  color-scheme: dark;
+  --bg: #13151a;
+  --bg-elev: #1a1d24;
+  --bg-panel: #222630;
+  --border: #343945;
+  --text: #f0f1f6;
+  --muted: #a7afbe;
+  --accent: #ced6ff;
+  --cyan: #7dc7f4;
+  --green: #84d7ad;
+  --amber: #f3c178;
+  --red: #ff8e92;
+  --radius: 12px;
+  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+[hidden] { display: none !important; }
+body { background: var(--bg); }
+.topbar {
+  background: #151820;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 13px max(24px, calc((100vw - 1280px) / 2));
+  box-shadow: none;
+  border-bottom: 1px solid var(--border);
+}
+.brand { gap: 10px; }
+.brand-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 34px;
+  height: 34px;
+  background: var(--accent);
+  border-radius: 9px;
+  box-shadow: none;
+}
+.brand-logo i { width: 3px; height: 11px; border-radius: 3px; background: #253053; }
+.brand-logo i:nth-child(2) { height: 18px; }
+.brand-name { font-weight: 800; letter-spacing: .065em; font-size: 14px; }
+.brand-name span { color: var(--accent); }
+.subtitle { margin: 2px 0 0; font-size: 11px; letter-spacing: 0; }
+.section-nav, .conn-controls { display: flex; align-items: center; gap: 8px; }
+.section-nav a { padding: 8px; text-decoration: none; color: var(--muted); font-size: 13px; }
+.section-nav a:hover { color: var(--text); }
+.conn-controls { justify-content: flex-end; flex-wrap: wrap; }
+.container { max-width: 1328px; padding: 24px 24px 48px; gap: 0; }
+#perangkat { scroll-margin-top: 84px; }
+#telemetri { margin-top: 0; }
+.page-title, .section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.page-title { margin-bottom: 16px; }
+.page-title h1 { font-size: clamp(27px, 4vw, 36px); letter-spacing: -.035em; margin: 0; line-height: 1.15; }
+.page-title p { color: var(--muted); margin: 5px 0 0; font-size: 13px; }
+.mode-control { display: flex; align-items: center; gap: 10px; }
+.mode-label { color: var(--muted); font-size: 12px; }
+.mode-switcher { background: var(--bg-panel); }
+.mode-btn.active-default { background: #333b52; color: var(--accent); }
+.mode-btn.active-default .dot { background: var(--accent); box-shadow: none; }
+.section-heading { margin: 21px 0 10px; }
+.section-heading h2 { font-size: 18px; letter-spacing: -.025em; margin: 0; }
+.alert-banner { max-width: none; margin: 0 0 12px; }
+.card { box-shadow: none; background: var(--bg-elev); border: 1px solid var(--border); }
+.overview { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; gap: 14px; margin-top: 16px; }
+.health-card, .recorder-card { padding: 15px 17px; }
+.overview-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; }
+.overview-heading h2 { font-size: 16px; margin: 0; letter-spacing: -.015em; }
+.health-grid { grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.health-item { background: transparent; padding: 0; min-width: 0; }
+.health-item span { font-size: 12px; margin-bottom: 3px; }
+.health-item strong { font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.health-diagnostics { display: grid; gap: 10px; grid-template-columns: repeat(2,minmax(0,1fr)); padding-top: 10px; }
+.flag-label { min-width: auto; }
+.mini-badge.ok { background: var(--bg-panel); color: var(--muted); }
+.detail-block { border-top: 1px solid var(--border); padding-top: 9px; margin-top: 11px; }
+.detail-block summary { cursor: pointer; color: var(--muted); font-size: 12px; width: fit-content; }
+.detail-block summary:hover { color: var(--text); }
+.rail-details { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 12px; margin-top: 8px; }
+.rail-details strong { color: var(--text); font-family: var(--font-mono); }
+
+.record-status { font-size: 12px; font-weight: 650; color: var(--muted); }
+.record-status[data-state="recording"] { color: var(--red); }
+.record-status[data-state="recording"]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.record-status[data-state="saved"] { color: var(--green); }
+.record-time { display: flex; gap: 7px; align-items: baseline; margin: 5px 0 4px; font-variant-numeric: tabular-nums; }
+.record-time strong { font-size: 30px; letter-spacing: -.055em; line-height: 1.1; }
+.record-time span, .board-record-info p, .usb-record-info { color: var(--muted); font-size: 12px; }
+.board-record-info p { margin: 4px 0 0; }
+.board-record-info progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--border);
+}
+.board-record-info progress::-webkit-progress-bar { background: var(--border); }
+.board-record-info progress::-webkit-progress-value { background: var(--accent); }
+.board-record-info progress::-moz-progress-bar { background: var(--accent); }
+[data-telemetry="stale"] :is(.health-grid, .big-metrics) { opacity: .68; }
+.record-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.record-actions :is(button,a) { min-height: 36px; }
+#btnBoardDownload { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; order: -1; }
+[data-transport="wifi"] :is(.conn-controls, .mode-control, .section-nav, #perangkat, .workspace-card, #btnRecordCsv, .usb-record-info) { display: none; }
+
+.kpi-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.rail-card { background: transparent; border: 0; border-radius: 0; padding: 15px 17px; min-width: 0; }
+.rail-card + .rail-card { border-left: 1px solid var(--border); }
+.rail-card .ch-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  letter-spacing: .035em;
+}
+.ch-tag::before { content: ""; height: 6px; width: 6px; border-radius: 50%; background: var(--channel); }
+.ch1 { --channel: var(--cyan); }
+.ch2 { --channel: var(--green); }
+.ch3 { --channel: var(--amber); }
+.card-head { align-items: baseline; margin-bottom: 8px; }
+.card-head h2 { font-size: 17px; letter-spacing: -.025em; margin-top: 4px; }
+.src-badge, .status-pill { border-radius: 6px; }
+.rail-card .src-bat, .rail-card .src-psu { color: var(--muted); border-color: var(--border); background: transparent; }
+.src-badge { flex-shrink: 0; }
+.big-metrics { margin: 7px 0 11px; }
+.metric-val { font-size: clamp(24px, 2.8vw, 35px); line-height: 1.05; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.metric-unit { font-size: 13px; }
+.mini-row { background: transparent; border-top: 1px solid var(--border); border-radius: 0; padding: 8px 0 0; margin-bottom: 10px; }
+.mini-row span { font-size: 11px; }
+.progress-track { background: var(--border); height: 5px; }
+.progress-fill { background: var(--accent); }
+.progress-fill.fill-amber { background: var(--amber); }
+.dod-scale { color: var(--muted); }
+
+.chart-card { min-width: 0; }
+.chart-header h3 { font-size: 15px; margin-bottom: 6px; }
+.chart-actions, .legend { flex-wrap: wrap; }
+.sample-counter { padding-right: 5px; }
+canvas { height: 186px; background: #14171f; border-color: var(--border); }
+.tabs-bar { background: var(--bg-elev); padding: 0 12px; }
+.tab-btn { padding: 13px 12px; }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-mode-hint { padding: 0 6px 8px; }
+.panel-box { background: var(--bg); }
+.sw-card { background: var(--bg-panel); flex-wrap: wrap; }
+.btn, .input, .select-compact { font: inherit; }
+.btn { font-weight: 650; }
+.btn-sm { font-size: 12px; }
+.btn-primary { background: var(--accent); color: #1b2340; }
+.btn-ghost { background: var(--bg-panel); color: var(--text); }
+.btn:hover:not(:disabled) { transform: none; }
+:where(a, button, input, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 960px) {
+  .section-nav { display: none; }
+  .overview { grid-template-columns: 1fr 1fr; }
+  .health-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .kpi-grid { grid-template-columns: minmax(0,1fr); }
+  .rail-card + .rail-card { border: 0; border-top: 1px solid var(--border); }
+  .metric-val { font-size: 33px; }
+}
+@media (max-width: 640px) {
+  .topbar { position: static; flex-wrap: wrap; gap: 10px; padding: 11px 15px; }
+  .conn-controls { justify-content: flex-start; }
+  .container { padding: 18px 14px 40px; }
+  .overview { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .health-item strong { font-size: 13px; }
+  .overview-heading { align-items: center; }
+  .tab-pane { padding: 10px; }
+  .mode-control { flex-wrap: wrap; }
+  .chart-actions { justify-content: flex-start; }
+}
+
+@media (max-width: 360px) {
+  .rail-card .card-head { flex-wrap: wrap; }
+}
+
+</style>
+</head>
+<body>
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div>
+        <div class="brand-name">BRONE <span>V2</span></div>
+        <p class="subtitle">Monitor baterai</p>
+      </div>
+    </div>
+
+    <nav class="section-nav" aria-label="Navigasi dasbor">
+      <a href="#perangkat">Perangkat</a>
+    </nav>
+
+    <!-- CONNECTION CONTROLS -->
+    <div class="conn-controls">
+      <select id="baudSelect" class="select-compact" title="Baudrate Serial" aria-label="Baudrate serial">
+        <option value="115200" selected>115200 baud</option>
+        <option value="921600">921600 baud</option>
+        <option value="57600">57600 baud</option>
+      </select>
+      <button id="btnConnect" class="btn btn-primary" onclick="toggleSerialConnection()">
+        Hubungkan USB
+      </button>
+      <button id="btnDemo" class="btn btn-ghost" onclick="toggleDemoMode()" title="Uji tampilan tanpa ESP32">
+        Simulasi
+      </button>
+      <div id="connPill" class="status-pill pill-offline">
+        <span class="pulse"></span>
+        <span id="connLabel">TERPUTUS</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="ringkasan">
+    <div class="page-title">
+      <h1>Monitor daya</h1>
+      <div class="mode-control">
+        <span class="mode-label">Mode kontrol</span>
+        <div class="mode-switcher" title="Pilih Mode Otomatis Bawaan BMS atau Mode Pengaturan Manual">
+          <button id="btnModeDefault" class="mode-btn active-default" onclick="switchControlMode('DEFAULT')">
+            <span class="dot"></span>
+            <span>Otomatis</span>
+          </button>
+          <button id="btnModeManual" class="mode-btn" onclick="switchControlMode('MANUAL')">
+            <span class="dot"></span>
+            <span>Manual</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="alertBanner" class="alert-banner hidden" role="status"></div>
+    <div class="section-heading" id="telemetri">
+      <h2>Telemetri</h2>
+      <div class="chart-actions">
+        <span class="sample-counter" id="sampleCount">0 sampel</span>
+        <button id="btnPauseChart" class="btn btn-sm btn-ghost" onclick="toggleChartPause()">Jeda grafik</button>
+        <button class="btn btn-sm btn-ghost" onclick="clearCharts()">Bersihkan</button>
+      </div>
+    </div>
+    <section class="charts-section" aria-label="Grafik telemetri">
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <h3>Tegangan</h3>
+            <div class="legend">
+              <span><i class="lg-dot c1"></i>CH1 NUC (4S)</span>
+              <span><i class="lg-dot c2"></i>CH2 MCU (3S)</span>
+              <span><i class="lg-dot c3"></i>CH3 Servo (3S)</span>
+            </div>
+          </div>
+        </div>
+        <canvas id="voltCanvas" role="img" aria-label="Grafik tegangan tiga kanal" height="190"></canvas>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <h3>Arus</h3>
+            <div class="legend">
+              <span><i class="lg-dot c1"></i>CH1 NUC</span>
+              <span><i class="lg-dot c2"></i>CH2 MCU</span>
+              <span><i class="lg-dot c3"></i>CH3 Servo</span>
+            </div>
+          </div>
+        </div>
+        <canvas id="currCanvas" role="img" aria-label="Grafik arus tiga kanal" height="190"></canvas>
+      </div>
+    </section>
+
+    <div class="overview">
+      <section class="card health-card" aria-label="Status sistem">
+        <div class="health-grid">
+          <div class="health-item"><span>Status sistem</span><strong id="sysStateBadge">Menunggu data</strong></div>
+          <div class="health-item"><span>Total daya</span><strong id="sysTotalW">—</strong></div>
+          <div class="health-item"><span>Suhu T1</span><strong id="sysTemp1">—</strong></div>
+          <div class="health-item"><span>Suhu T2</span><strong id="sysTemp2">—</strong></div>
+          <div class="health-item"><span>Proteksi</span><strong id="sysProt">—</strong></div>
+        </div>
+
+        <details class="detail-block">
+          <summary>Diagnostik sistem</summary>
+          <div class="health-diagnostics">
+            <div class="health-item"><span>INA PV (GPIO4)</span><strong id="sysPv" class="txt-muted">—</strong></div>
+            <div class="health-item"><span>Buzzer (GPIO1)</span><strong id="sysBuzz">—</strong></div>
+            <div class="flag-row"><span class="flag-label">Peringatan</span><div id="warnBadges" class="badge-list">—</div></div>
+            <div class="flag-row"><span class="flag-label">Gangguan</span><div id="faultBadges" class="badge-list">—</div></div>
+          </div>
+        </details>
+      </section>
+
+      <section class="card recorder-card" aria-labelledby="recordHeading">
+        <div class="overview-heading">
+          <h2 id="recordHeading">Rekaman</h2>
+          <span id="boardRecordStatus" class="record-status" role="status" hidden></span>
+        </div>
+        <div class="board-record-info" hidden>
+          <div class="record-time">
+            <strong id="boardRecordTime">00:00</strong><span>/ 60:00</span>
+          </div>
+          <progress id="boardRecordProgress" aria-label="Durasi rekaman dari batas satu jam" max="7200" value="0"></progress>
+          <p id="boardRecordDetail">2 Hz · Tersimpan di ESP32</p>
+        </div>
+        <p class="usb-record-info">Rekam telemetri sesi USB atau simulasi.</p>
+        <div class="record-actions">
+          <button id="btnBoardRecord" class="btn btn-primary" onclick="toggleBoardRecording()" disabled hidden><span id="boardRecordAction">Rekam</span></button>
+          <a id="btnBoardDownload" class="btn btn-primary" href="/api/recording.csv" hidden>Unduh CSV</a>
+          <button id="btnRecordCsv" class="btn btn-primary" onclick="toggleCsvRecording()">Rekam CSV</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="section-heading">
+      <h2>Kanal daya</h2>
+    </div>
+    <!-- ROW 1: LIVE TELEMETRY CARDS -->
+    <section class="kpi-grid">
+      <!-- CARD 1: RAIL 4S (NUC) -->
+      <article class="card rail-card" id="cardCh1">
+        <div class="card-head">
+          <div>
+            <span class="ch-tag ch1">CH1 · 4S · 12 A</span>
+            <h2>Intel NUC</h2>
+          </div>
+          <span id="src4sBadge" class="src-badge src-offline">Menunggu data</span>
+        </div>
+
+        <div class="big-metrics">
+          <div class="metric-main">
+            <span id="ch1Volt" class="metric-val">—</span>
+            <span class="metric-unit">V</span>
+          </div>
+          <div class="metric-main right">
+            <span id="ch1Curr" class="metric-val">—</span>
+            <span class="metric-unit">A</span>
+          </div>
+        </div>
+
+        <div class="mini-row">
+          <div><span>Daya</span><strong id="ch1Pow">—</strong></div>
+          <div><span>Muatan terpakai</span><strong id="ch1Mah">—</strong></div>
+          <div><span>MOSFET</span><strong id="ch1SwTxt" class="txt-off">OFF</strong></div>
+        </div>
+
+        <div class="dod-block">
+          <div class="dod-labels">
+            <span>Sisa baterai <strong id="ch1Soc">—</strong></span>
+            <span>Terpakai <strong id="ch1Dod">—</strong></span>
+          </div>
+          <div class="progress-track">
+            <div id="ch1DodBar" class="progress-fill" style="width: 0%"></div>
+            <span class="tick" style="left: 75%" title="Ambang bawaan DoD 75%"></span>
+            <span class="tick" style="left: 85%" title="Ambang bawaan DoD 85%"></span>
+            <span class="tick tick-crit" style="left: 92%" title="Ambang bawaan DoD 92% Cutoff"></span>
+          </div>
+          <div class="dod-scale" aria-hidden="true">
+            <span>0%</span><span>100%</span>
+          </div>
+        </div>
+        <details class="detail-block">
+          <summary>Detail sensor</summary>
+          <div class="rail-details">
+            <span>Raw INA <strong id="ch1VoltRaw">—</strong> V</span>
+            <span>Shunt <strong id="ch1Shunt">—</strong> mV</span>
+          </div>
+        </details>
+      </article>
+
+      <!-- CARD 2: RAIL 3S MCU (JETSON + OPENCR) -->
+      <article class="card rail-card" id="cardCh2">
+        <div class="card-head">
+          <div>
+            <span class="ch-tag ch2">CH2 · 3S · 2 × 8 A</span>
+            <h2>Jetson + OpenCR</h2>
+          </div>
+          <span id="src3sBadge" class="src-badge src-offline">Menunggu data</span>
+        </div>
+
+        <div class="big-metrics">
+          <div class="metric-main">
+            <span id="ch2Volt" class="metric-val">—</span>
+            <span class="metric-unit">V</span>
+          </div>
+          <div class="metric-main right">
+            <span id="ch2Curr" class="metric-val">—</span>
+            <span class="metric-unit">A</span>
+          </div>
+        </div>
+
+        <div class="mini-row">
+          <div><span>Daya</span><strong id="ch2Pow">—</strong></div>
+          <div><span>Muatan terpakai</span><strong id="ch2Mah">—</strong></div>
+          <div><span>JET / OCR</span><strong id="ch2SwTxt" class="txt-off">OFF / OFF</strong></div>
+        </div>
+
+        <div class="dod-block">
+          <div class="dod-labels">
+            <span>Sisa baterai <strong id="ch2Soc">—</strong></span>
+            <span>Terpakai <strong id="ch2Dod">—</strong></span>
+          </div>
+          <div class="progress-track">
+            <div id="ch2DodBar" class="progress-fill" style="width: 0%"></div>
+            <span class="tick" style="left: 75%" title="Ambang bawaan DoD 75%"></span>
+            <span class="tick" style="left: 85%" title="Ambang bawaan DoD 85%"></span>
+            <span class="tick tick-crit" style="left: 92%" title="Ambang bawaan DoD 92% Cutoff"></span>
+          </div>
+          <div class="dod-scale" aria-hidden="true">
+            <span>0%</span><span>100%</span>
+          </div>
+        </div>
+        <details class="detail-block">
+          <summary>Detail sensor</summary>
+          <div class="rail-details">
+            <span>Raw INA <strong id="ch2VoltRaw">—</strong> V</span>
+            <span>Shunt <strong id="ch2Shunt">—</strong> mV</span>
+          </div>
+        </details>
+      </article>
+
+      <!-- CARD 3: RAIL 3S SERVO (XM530) -->
+      <article class="card rail-card" id="cardCh3">
+        <div class="card-head">
+          <div>
+            <span class="ch-tag ch3">CH3 · 3S · 15 A</span>
+            <h2>Servo XM530</h2>
+          </div>
+          <span id="src3sServoBadge" class="src-badge src-offline">Menunggu data</span>
+        </div>
+
+        <div class="big-metrics">
+          <div class="metric-main">
+            <span id="ch3Volt" class="metric-val">—</span>
+            <span class="metric-unit">V</span>
+          </div>
+          <div class="metric-main right">
+            <span id="ch3Curr" class="metric-val">—</span>
+            <span class="metric-unit">A</span>
+          </div>
+        </div>
+
+        <div class="mini-row">
+          <div><span>Daya</span><strong id="ch3Pow">—</strong></div>
+          <div><span>Muatan terpakai</span><strong id="ch3Mah">—</strong></div>
+          <div><span>MOSFET</span><strong id="ch3SwTxt" class="txt-off">OFF</strong></div>
+        </div>
+
+        <div class="dod-block">
+          <div class="dod-labels">
+            <span>Beban servo</span>
+            <span><strong id="ch3LoadPct">—</strong> dari 15 A</span>
+          </div>
+          <div class="progress-track">
+            <div id="ch3LoadBar" class="progress-fill fill-amber" style="width: 0%"></div>
+          </div>
+          <div class="dod-scale">
+            <span>0 A</span><span>5 A</span><span>10 A</span><span>15 A</span>
+          </div>
+        </div>
+        <details class="detail-block">
+          <summary>Detail sensor</summary>
+          <div class="rail-details">
+            <span>Raw INA <strong id="ch3VoltRaw">—</strong> V</span>
+            <span>Shunt <strong id="ch3Shunt">—</strong> mV</span>
+          </div>
+        </details>
+      </article>
+
+    </section>
+
+    <!-- ROW 3: INTERACTIVE CONTROL, SETTINGS, CALIBRATION & DEBUG TERMINAL -->
+    <div class="section-heading" id="perangkat"><h2>Perangkat</h2></div>
+    <section class="card workspace-card" aria-label="Kontrol perangkat">
+      <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="tabControl" onclick="openTab('tabControl')">
+          Kontrol
+        </button>
+        <button class="tab-btn" data-tab="tabSettings" onclick="openTab('tabSettings')">
+          Proteksi
+        </button>
+        <button class="tab-btn" data-tab="tabCalibration" onclick="openTab('tabCalibration')">
+          Kalibrasi
+        </button>
+        <button class="tab-btn" data-tab="tabConsole" onclick="openTab('tabConsole')">
+          Konsol serial
+        </button>
+        <div class="tab-mode-hint" id="tabModeHint">
+          Mode Default aktif — pindah ke <strong>Mode Manual</strong> untuk mengubah kontrol &amp; parameter.
+        </div>
+      </div>
+
+      <!-- TAB 1: MOSFET & BUZZER CONTROL -->
+      <div id="tabControl" class="tab-pane active">
+        <div class="two-col">
+          <div class="panel-box">
+            <div class="panel-title-row">
+              <h3>Kontrol Load Switch MOSFET (Sgn_Mk_X)</h3>
+              <span class="manual-badge" id="mosfetLockBadge">TERKUNCI (MODE DEFAULT)</span>
+            </div>
+            <div class="switch-grid">
+              <div class="sw-card">
+                <div>
+                  <strong>Intel NUC</strong>
+                  <small>GPIO2 • Sgn_Mk_NUC • CH1</small>
+                </div>
+                <div class="sw-actions">
+                  <span id="ledNuc" class="led off">OFF</span>
+                  <button class="btn btn-sm btn-on manual-only" onclick="sendCmd('nuc on')">ON</button>
+                  <button class="btn btn-sm btn-off manual-only" onclick="sendCmd('nuc off')">OFF</button>
+                </div>
+              </div>
+              <div class="sw-card">
+                <div>
+                  <strong>NVIDIA Jetson</strong>
+                  <small>GPIO3 • Sgn_Mk_Jetson • CH2</small>
+                </div>
+                <div class="sw-actions">
+                  <span id="ledJet" class="led off">OFF</span>
+                  <button class="btn btn-sm btn-on manual-only" onclick="sendCmd('jetson on')">ON</button>
+                  <button class="btn btn-sm btn-off manual-only" onclick="sendCmd('jetson off')">OFF</button>
+                </div>
+              </div>
+              <div class="sw-card">
+                <div>
+                  <strong>OpenCR Controller</strong>
+                  <small>GPIO5 • Sgn_Mk_OpenCR • CH2</small>
+                </div>
+                <div class="sw-actions">
+                  <span id="ledOcr" class="led off">OFF</span>
+                  <button class="btn btn-sm btn-on manual-only" onclick="sendCmd('opencr on')">ON</button>
+                  <button class="btn btn-sm btn-off manual-only" onclick="sendCmd('opencr off')">OFF</button>
+                </div>
+              </div>
+              <div class="sw-card">
+                <div>
+                  <strong>Servo XM530</strong>
+                  <small>GPIO6 • Sgn_Mk_Servo • CH3</small>
+                </div>
+                <div class="sw-actions">
+                  <span id="ledSrv" class="led off">OFF</span>
+                  <button class="btn btn-sm btn-on manual-only" onclick="sendCmd('servo on')">ON</button>
+                  <button class="btn btn-sm btn-off manual-only" onclick="sendCmd('servo off')">OFF</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="quick-bar">
+              <button class="btn btn-success manual-only" onclick="sendCmd('all on')">Nyalakan Semua</button>
+              <button class="btn btn-danger manual-only" onclick="sendCmd('all off')">Matikan Semua (Cutoff)</button>
+              <button class="btn btn-outline" onclick="sendCmd('reset')">Reset Fault Latch</button>
+              <button class="btn btn-outline" onclick="sendCmd('reload')">Reload (Cek 5s)</button>
+              <button class="btn btn-ghost" onclick="sendCmd('i2c')">Scan Bus I2C</button>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <div class="panel-title-row">
+              <h3>Kontrol &amp; Uji Buzzer (GPIO1)</h3>
+              <span id="buzzPatLabel" class="mini-badge">SILENT</span>
+            </div>
+
+            <div class="quick-bar">
+              <button class="btn btn-outline" onclick="sendCmd('unmute')">Aktifkan buzzer</button>
+              <button class="btn btn-ghost" onclick="sendCmd('mute')">Bisukan buzzer</button>
+              <button class="btn btn-outline" onclick="sendCmd('buzz passive')">Mode Passive (Melodi)</button>
+              <button class="btn btn-ghost" onclick="sendCmd('buzz active')">Mode Active (Irama)</button>
+            </div>
+
+            <p class="section-note">Uji Pola Bunyi DoD &amp; Dering Nokia (langsung di hardware):</p>
+            <div class="test-grid">
+              <button class="btn btn-sm btn-ghost" onclick="sendCmd('testbuzz 4s75')">4S DoD 75% (2x / 2s)</button>
+              <button class="btn btn-sm btn-ghost" onclick="sendCmd('testbuzz 4s85')">4S DoD 85% (2x / 0.5s)</button>
+              <button class="btn btn-sm btn-ghost" onclick="sendCmd('testbuzz 3s75')">3S DoD 75% (1x / 2s)</button>
+              <button class="btn btn-sm btn-ghost" onclick="sendCmd('testbuzz 3s85')">3S DoD 85% (1x / 0.5s)</button>
+              <button class="btn btn-sm btn-warn" onclick="sendCmd('testbuzz nokia')">Uji nada Nokia</button>
+              <button class="btn btn-sm btn-danger" onclick="sendCmd('testbuzz off')">Hentikan uji buzzer</button>
+            </div>
+
+            <div class="divider"></div>
+            <div class="panel-title-row">
+              <h3>RS-485 Telemetry (MAX485 • GPIO10/11/12)</h3>
+            </div>
+            <div class="quick-bar">
+              <button class="btn btn-sm btn-outline manual-only" onclick="sendCmd('rs485 on')">Auto-Broadcast ON</button>
+              <button class="btn btn-sm btn-ghost" onclick="sendCmd('rs485 off')">Auto-Broadcast OFF</button>
+              <button class="btn btn-sm btn-ghost" onclick="sendCmd('rs485 send')">Kirim 1 Frame JSON</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: PROTECTION & THRESHOLD SETTINGS -->
+      <div id="tabSettings" class="tab-pane">
+        <div class="settings-toolbar">
+          <div>
+            <h3>Parameter Proteksi, DoD, Pre-Check &amp; Power Supply</h3>
+            <p class="section-note">
+              Pada <strong>Mode Default</strong>, nilai menggunakan standar aman bawaan BMS. Beralih ke <strong>Mode Manual</strong> untuk mengubah dan menyimpan konfigurasi kustom ke Flash ESP32.
+            </p>
+          </div>
+          <div class="quick-bar">
+            <button class="btn btn-ghost" onclick="sendCmd('getcfg')">Sinkronkan dari ESP32</button>
+            <button class="btn btn-primary manual-only" onclick="applyAllSettings()">Terapkan Semua ke ESP32</button>
+            <button class="btn btn-success manual-only" onclick="sendCmd('savecfg')">Simpan ke flash NVS</button>
+            <button class="btn btn-danger" onclick="confirmFactoryReset()">⟲ Reset Default Pabrik</button>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <!-- Group 1: Safety & Pre-Start -->
+          <div class="panel-box">
+            <h4>Proteksi Utama &amp; Pre-Start Check</h4>
+            <div class="form-row">
+              <label>Auto-Cutoff Proteksi BMS</label>
+              <div class="btn-group">
+                <button id="btnProtOn" class="btn btn-sm btn-on" onclick="sendCmd('prot on')">ON (Aman)</button>
+                <button id="btnProtOff" class="btn btn-sm btn-off manual-only" onclick="sendCmd('prot off')">OFF (Bypass)</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="cfgPreMs">Delay Pre-Start MOSFET (ms)</label>
+              <input id="cfgPreMs" class="input manual-input" type="number" step="500" min="0" max="30000" value="5000" />
+            </div>
+            <div class="form-row">
+              <label for="cfgPreShort">Ambang Short saat MOSFET OFF (A)</label>
+              <input id="cfgPreShort" class="input manual-input" type="number" step="0.1" min="0.1" max="15" value="1.50" />
+            </div>
+            <div class="form-row">
+              <label for="cfgTempWarn">Peringatan Suhu DS18B20 (°C)</label>
+              <input id="cfgTempWarn" class="input manual-input" type="number" step="1" min="25" max="90" value="55.0" />
+            </div>
+            <div class="form-row">
+              <label for="cfgTempCut">Cutoff Over-Temp OTP (°C)</label>
+              <input id="cfgTempCut" class="input manual-input" type="number" step="1" min="30" max="110" value="70.0" />
+            </div>
+          </div>
+
+          <!-- Group 2: DoD Thresholds -->
+          <div class="panel-box">
+            <h4>Ambang DoD Baterai (Li-ion 4S &amp; LiPo 3S)</h4>
+            <div class="form-row">
+              <label for="cfgDod1">DoD Stage 1 — Beep / 2 detik (%)</label>
+              <input id="cfgDod1" class="input manual-input" type="number" step="1" min="10" max="90" value="75.0" />
+            </div>
+            <div class="form-row">
+              <label for="cfgDod2">DoD Stage 2 — Beep / 0.5 detik (%)</label>
+              <input id="cfgDod2" class="input manual-input" type="number" step="1" min="20" max="95" value="85.0" />
+            </div>
+            <div class="form-row">
+              <label for="cfgDodCut">DoD Cutoff — Nokia + Mati MOSFET (%)</label>
+              <input id="cfgDodCut" class="input manual-input" type="number" step="1" min="50" max="99" value="92.0" />
+            </div>
+            <div class="info-callout">
+              4S Li-ion: Beep 2x • 3S LiPo: Beep 1x • DoD Cutoff: Nokia 1x lalu bunyi panjang hingga baterai dicabut, dan auto-reload saat dipasang lagi.
+            </div>
+          </div>
+
+          <!-- Group 3: OCP Current Limits -->
+          <div class="panel-box">
+            <h4>Batas Over-Current Protection (OCP)</h4>
+            <div class="form-row">
+              <label for="cfgOcp1">CH1 NUC Cutoff (Fuse 12A) [A]</label>
+              <input id="cfgOcp1" class="input manual-input" type="number" step="0.5" min="1" max="18" value="11.50" />
+            </div>
+            <div class="form-row">
+              <label for="cfgOcp2">CH2 MCU Cutoff (8A+8A) [A]</label>
+              <input id="cfgOcp2" class="input manual-input" type="number" step="0.5" min="1" max="18" value="14.00" />
+            </div>
+            <div class="form-row">
+              <label for="cfgOcp3">CH3 Servo Cutoff (Fuse 15A) [A]</label>
+              <input id="cfgOcp3" class="input manual-input" type="number" step="0.5" min="1" max="18" value="14.50" />
+            </div>
+            <div class="info-callout">
+              Batas ukur shunt paralel 100 mΩ ∥ 10 mΩ (9.09 mΩ) adalah ±18.02 A.
+            </div>
+          </div>
+
+          <!-- Group 4: OVP & PSU Detection -->
+          <div class="panel-box">
+            <h4>Deteksi Power Supply &amp; Over-Voltage (OVP)</h4>
+            <div class="form-row">
+              <label for="cfgPsu4s">Min. Deteksi PSU 19V (Rail 4S) [V]</label>
+              <input id="cfgPsu4s" class="input manual-input" type="number" step="0.1" min="16.5" max="20" value="17.50" />
+            </div>
+            <div class="form-row">
+              <label for="cfgOvp4s">OVP Cutoff Rail 4S [V]</label>
+              <input id="cfgOvp4s" class="input manual-input" type="number" step="0.1" min="15" max="26" value="21.00" />
+            </div>
+            <div class="form-row">
+              <label for="cfgPsu3s">Min. Deteksi PSU 15V (Rail 3S) [V]</label>
+              <input id="cfgPsu3s" class="input manual-input" type="number" step="0.1" min="12.6" max="16" value="13.50" />
+            </div>
+            <div class="form-row">
+              <label for="cfgOvp3s">OVP Cutoff Rail 3S [V]</label>
+              <input id="cfgOvp3s" class="input manual-input" type="number" step="0.1" min="12" max="20" value="16.50" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: SENSOR CALIBRATION -->
+      <div id="tabCalibration" class="tab-pane">
+        <div class="two-col">
+          <div class="panel-box">
+            <h3>Kalibrasi Cepat Tegangan (dengan Multimeter)</h3>
+            <p class="section-note">
+              Ukur tegangan baterai langsung di terminal <code>J6</code> (4S) atau <code>J7</code> (3S) menggunakan multimeter, lalu masukkan angkanya untuk mengkompensasi drop dioda Schottky <code>D1/D4</code> otomatis:
+            </p>
+            <div class="cal-row">
+              <label>Tegangan Multimeter 4S (V)</label>
+              <input id="calRef4s" class="input" type="number" step="0.001" placeholder="mis. 16.635" />
+              <button class="btn btn-primary" onclick="calibrateVoltage('4s', 'calRef4s')">Kalibrasi 4S</button>
+            </div>
+            <div class="cal-row">
+              <label>Tegangan Multimeter 3S (V)</label>
+              <input id="calRef3s" class="input" type="number" step="0.001" placeholder="mis. 11.777" />
+              <button class="btn btn-primary" onclick="calibrateVoltage('3s', 'calRef3s')">Kalibrasi 3S</button>
+            </div>
+
+            <div class="divider"></div>
+            <h3>Kalibrasi Nol Arus (Zero-Offset 0 A)</h3>
+            <p class="section-note">
+              ESP32 akan mematikan sementara semua MOSFET beban selama ~0.5 detik untuk membaca bias nol INA3221, lalu mengembalikan status beban.
+            </p>
+            <div class="quick-bar">
+              <button class="btn btn-warn" onclick="sendCmd('cal')">Kalibrasi nol arus (0 A)</button>
+              <button class="btn btn-success manual-only" onclick="sendCmd('savecfg')">Simpan kalibrasi ke flash</button>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <h3>Tuning Offset Tegangan &amp; Gain Arus (Mode Manual)</h3>
+            <div class="form-row">
+              <label for="cfgVoff1">Offset Tegangan CH1 — D1 (V)</label>
+              <input id="cfgVoff1" class="input manual-input" type="number" step="0.001" min="-2" max="2" value="0.387" />
+            </div>
+            <div class="form-row">
+              <label for="cfgVoff2">Offset Tegangan CH2 — D4 (V)</label>
+              <input id="cfgVoff2" class="input manual-input" type="number" step="0.001" min="-2" max="2" value="0.313" />
+            </div>
+            <div class="form-row">
+              <label for="cfgVoff3">Offset Tegangan CH3 — D4 (V)</label>
+              <input id="cfgVoff3" class="input manual-input" type="number" step="0.001" min="-2" max="2" value="0.313" />
+            </div>
+            <div class="form-row">
+              <label for="cfgIgain1">Multiplier Gain Arus CH1 (NUC)</label>
+              <input id="cfgIgain1" class="input manual-input" type="number" step="0.005" min="0.5" max="1.5" value="1.000" />
+            </div>
+            <div class="form-row">
+              <label for="cfgIgain2">Multiplier Gain Arus CH2 (MCU)</label>
+              <input id="cfgIgain2" class="input manual-input" type="number" step="0.005" min="0.5" max="1.5" value="1.000" />
+            </div>
+            <div class="form-row">
+              <label for="cfgIgain3">Multiplier Gain Arus CH3 (Servo)</label>
+              <input id="cfgIgain3" class="input manual-input" type="number" step="0.005" min="0.5" max="1.5" value="1.000" />
+            </div>
+            <div class="quick-bar">
+              <button class="btn btn-primary manual-only" onclick="applyCalibrationInputs()">Terapkan Tuning</button>
+              <span class="section-note">Shunt efektif: <strong id="shuntInfo">9.0909 mΩ</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: SERIAL DEBUG CONSOLE -->
+      <div id="tabConsole" class="tab-pane">
+        <div class="console-toolbar">
+          <label class="checkbox-label">
+            <input type="checkbox" id="chkShowRawJson" />
+            <span>Tampilkan paket JSON mentah</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="chkAutoScroll" checked />
+            <span>Auto-scroll</span>
+          </label>
+          <div class="quick-bar">
+            <button class="btn btn-sm btn-ghost" onclick="sendCmd('help')">help</button>
+            <button class="btn btn-sm btn-ghost" onclick="sendCmd('getcfg')">getcfg</button>
+            <button class="btn btn-sm btn-ghost" onclick="sendCmd('i2c')">i2c</button>
+            <button class="btn btn-sm btn-ghost" onclick="clearConsole()">Bersihkan Log</button>
+          </div>
+        </div>
+        <div id="consoleOutput" class="console-output"></div>
+        <form class="console-input-row" onsubmit="handleManualConsoleSubmit(event)">
+          <input id="consoleInput" class="input" type="text" placeholder="Ketik perintah CLI ESP32 (mis. status, sysmode manual, calv 4s 16.635, reload)..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary">Kirim</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+/**
+ * BMS BRONE V2 — Web Serial Debug & Monitoring Application
+ * Berkomunikasi langsung dengan ESP32-S3 SuperMini via Web Serial API (Chrome / Edge)
+ * Mendukung Mode Default (Otomatis BMS) & Mode Manual (Pengaturan User), grafik real-time,
+ * kalibrasi multimeter, CSV logger, dan mode simulasi offline.
+ */
+
+// ============================================================================
+// KONSTANTA BITMASK (COCOK DENGAN Firmware_BMS_BRONE.ino v1.3.0)
+// ============================================================================
+const FAULT_BITS = [
+  [0,  'CH1_OCP'],
+  [1,  'CH1_UVP'],
+  [2,  'CH1_OVP'],
+  [3,  'CH2_OCP'],
+  [4,  'CH3_OCP'],
+  [5,  '3S_UVP'],
+  [6,  '3S_OVP'],
+  [7,  'OTP (OVER-TEMP)'],
+  [8,  'INA3221_I2C'],
+  [9,  '4S_DOD92 (CUTOFF NUC)'],
+  [10, '3S_DOD92 (CUTOFF 3S)'],
+  [11, 'CH1_PRE_SHORT'],
+  [12, 'CH2_PRE_SHORT'],
+  [13, 'CH3_PRE_SHORT'],
+];
+
+const WARN_BITS = [
+  [0, '4S_DOD75 (2x/2s)'],
+  [1, '4S_DOD85 (2x/0.5s)'],
+  [2, '3S_DOD75 (1x/2s)'],
+  [3, '3S_DOD85 (1x/0.5s)'],
+  [4, 'CH1_HI_I'],
+  [5, 'CH2_HI_I'],
+  [6, 'CH3_HI_I'],
+  [7, 'HI_TEMP'],
+  [8, 'INA_PV_LOW'],
+];
+
+const BUZZ_PAT_NAMES = [
+  'SILENT',
+  '4S DoD 75% (2x/2s)',
+  '4S DoD 85% (2x/0.5s)',
+  '3S DoD 75% (1x/2s)',
+  '3S DoD 85% (1x/0.5s)',
+  'NOKIA 1x -> PANJANG',
+  'WARN BEEP',
+  'FAULT ALARM',
+];
+
+// ============================================================================
+// STATE APLIKASI
+// ============================================================================
+let port = null;
+let reader = null;
+let writer = null;
+let readLoopActive = false;
+let rxBuffer = '';
+
+let demoMode = false;
+let demoTimer = null;
+let demoTick = 0;
+
+let controlMode = 'DEFAULT'; // 'DEFAULT' | 'MANUAL'
+let chartPaused = false;
+let csvRecording = false;
+let csvRows = [];
+const boardMode = document.documentElement.dataset.transport === 'wifi';
+let boardRecording = null;
+let boardActionPending = false;
+let boardPollRevision = 0;
+
+const MAX_POINTS = 120; // ~60 detik @ 2 Hz
+const history = {
+  v1: [], v2: [], v3: [],
+  i1: [], i2: [], i3: [],
+};
+
+let lastTelemetry = null;
+let cmdHistory = [];
+let cmdHistIdx = -1;
+
+// Konfigurasi aktif (disinkronkan dengan ESP32 via getcfg)
+let bmsCfg = {
+  ctrl_mode: 'DEFAULT',
+  prot: 1,
+  buzz_passive: 1,
+  buzz_mute: 0,
+  rs485: 0,
+  pre_ms: 5000,
+  pre_short_a: 1.5,
+  dod1: 75.0,
+  dod2: 85.0,
+  dod_cut: 92.0,
+  ocp1: 11.5,
+  ocp2: 14.0,
+  ocp3: 14.5,
+  ovp4s: 21.0,
+  ovp3s: 16.5,
+  psu4s_min: 17.5,
+  psu3s_min: 13.5,
+  temp_warn: 55.0,
+  temp_cut: 70.0,
+  voff1: 0.387,
+  voff2: 0.313,
+  voff3: 0.313,
+  igain1: 1.0,
+  igain2: 1.0,
+  igain3: 1.0,
+  shunt_mohm: 9.0909,
+};
+
+// ============================================================================
+// INISIALISASI HALAMAN
+// ============================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  applyControlModeUI('DEFAULT');
+  populateSettingsForm(bmsCfg);
+  drawAllCharts();
+
+  if (boardMode) {
+    document.getElementById('boardRecordStatus').hidden = false;
+    document.querySelector('.board-record-info').hidden = false;
+    showRecordingStatus(null, 'Memeriksa penyimpanan');
+    document.getElementById('btnBoardRecord').hidden = false;
+    pollBoardTelemetry();
+    pollBoardRecording();
+    window.addEventListener('resize', drawAllCharts);
+    return;
+  }
+
+  if (!('serial' in navigator)) {
+    showBanner(
+      'warn',
+      'Browser ini belum mendukung Web Serial API. Buka aplikasi ini menggunakan Google Chrome atau Microsoft Edge untuk menghubungkan ESP32-S3 via USB (atau gunakan tombol Simulasi).'
+    );
+  }
+
+  // Navigasi histori perintah console (Panah Atas/Bawah)
+  const inp = document.getElementById('consoleInput');
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' && cmdHistory.length > 0) {
+      e.preventDefault();
+      cmdHistIdx = Math.min(cmdHistIdx + 1, cmdHistory.length - 1);
+      inp.value = cmdHistory[cmdHistory.length - 1 - cmdHistIdx];
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      cmdHistIdx = Math.max(cmdHistIdx - 1, -1);
+      inp.value = cmdHistIdx === -1 ? '' : cmdHistory[cmdHistory.length - 1 - cmdHistIdx];
+    }
+  });
+
+  window.addEventListener('resize', drawAllCharts);
+  appendConsole('sys', 'Aplikasi BMS BRONE V2 siap. Colokkan ESP32-S3 SuperMini lalu klik "Hubungkan USB".');
+});
+
+// ============================================================================
+// DASHBOARD HOSTED BY THE ESP32
+// ============================================================================
+async function boardRequest(path, options = {}) {
+  return fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(4000), ...options });
+}
+
+async function pollBoardTelemetry() {
+  try {
+    const response = await boardRequest('/api/telemetry');
+    if (!response.ok) throw new Error();
+    const telemetry = await response.json();
+    if (telemetry.ms !== lastTelemetry?.ms || document.documentElement.dataset.telemetry === 'stale') {
+      delete document.documentElement.dataset.telemetry;
+      updateDashboard(telemetry);
+    }
+  } catch {
+    document.documentElement.dataset.telemetry = 'stale';
+    setText('sysStateBadge', lastTelemetry ? 'Data terakhir · terputus' : 'Menunggu data');
+  }
+  setTimeout(pollBoardTelemetry, 500);
+}
+
+function showRecordingStatus(status, message) {
+  boardRecording = status;
+  const button = document.getElementById('btnBoardRecord');
+  button.disabled = boardActionPending || !status?.available;
+  const active = Boolean(status?.recording);
+  const saved = Boolean(status?.samples && !active);
+  setText('boardRecordAction', active ? 'Hentikan' : saved ? 'Rekam baru' : 'Rekam');
+  button.classList.toggle('btn-primary', !saved && !active);
+  button.classList.toggle('btn-outline', saved || active);
+  document.getElementById('btnBoardDownload').hidden = !saved;
+  const samples = status?.samples ?? 0;
+  const seconds = Math.floor(samples / 2);
+  const time = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
+  setText('boardRecordTime', status ? time : '—');
+  document.getElementById('boardRecordProgress').value = samples;
+  const phase = message || (status?.error ? 'Galat penyimpanan'
+    : !status?.available ? 'Penyimpanan tidak tersedia'
+    : active ? 'Merekam' : saved ? 'Siap diunduh' : 'Siap merekam');
+  const badge = document.getElementById('boardRecordStatus');
+  if (badge.textContent !== phase) badge.textContent = phase;
+  badge.dataset.state = active ? 'recording' : saved ? 'saved' : 'idle';
+  setText('boardRecordDetail', samples ? `${samples.toLocaleString('id-ID')} sampel · 2 Hz` : '2 Hz · Tersimpan di ESP32');
+}
+
+async function pollBoardRecording() {
+  const revision = boardPollRevision;
+  try {
+    if (!boardActionPending) {
+      const response = await boardRequest('/api/recording');
+      if (!response.ok) throw new Error();
+      const status = await response.json();
+      if (revision === boardPollRevision && !boardActionPending) showRecordingStatus(status);
+    }
+  } catch {
+    if (revision === boardPollRevision && !boardActionPending) {
+      showRecordingStatus(null, 'Status rekaman tidak tersedia');
+    }
+  }
+  setTimeout(pollBoardRecording, 1000);
+}
+
+async function toggleBoardRecording() {
+  if (boardActionPending || !boardRecording?.available) return;
+  const stopping = boardRecording.recording;
+  const replacing = !stopping && boardRecording.samples > 0;
+  if (replacing && !confirm('Ganti rekaman sebelumnya? Unduh CSV terlebih dahulu jika masih diperlukan.')) return;
+
+  boardActionPending = true;
+  ++boardPollRevision;
+  showRecordingStatus(boardRecording);
+  try {
+    const action = stopping ? 'stop' : replacing ? 'start?replace=1' : 'start';
+    const response = await boardRequest(`/api/recording/${action}`, {
+      method: 'POST',
+      headers: { 'X-Brone-Recorder': '1' },
+    });
+    const status = await response.json();
+    boardActionPending = false;
+    showRecordingStatus(status, response.ok ? null : 'Perintah gagal. Periksa status rekaman.');
+  } catch {
+    boardActionPending = false;
+    showRecordingStatus(null, 'Koneksi terputus. Status akan diperbarui setelah tersambung.');
+  }
+}
+
+// ============================================================================
+// WEB SERIAL CONNECTION (USB ESP32-S3 SUPERMINI)
+// ============================================================================
+async function toggleSerialConnection() {
+  if (port) {
+    await disconnectSerial();
+  } else {
+    await connectSerial();
+  }
+}
+
+async function connectSerial() {
+  if (!('serial' in navigator)) {
+    alert('Web Serial API tidak tersedia di browser ini. Gunakan Google Chrome atau Microsoft Edge.');
+    return;
+  }
+
+  if (demoMode) stopDemoMode();
+
+  try {
+    const baudRate = parseInt(document.getElementById('baudSelect').value, 10) || 115200;
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate });
+
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    rxBuffer = '';
+
+    readLoopActive = true;
+    setConnUI('online', 'TERHUBUNG (USB)');
+    document.getElementById('btnConnect').textContent = 'Putuskan';
+    document.getElementById('btnConnect').classList.replace('btn-primary', 'btn-danger');
+    appendConsole('sys', `Terhubung ke ESP32-S3 @ ${baudRate} baud. Mengaktifkan stream JSON & sinkronisasi konfigurasi...`);
+
+    readSerialLoop();
+
+    // Otomatis aktifkan output JSON & minta konfigurasi saat ini
+    setTimeout(() => sendRaw('mode json'), 250);
+    setTimeout(() => sendRaw('stream on'), 420);
+    setTimeout(() => sendRaw('getcfg'), 600);
+  } catch (err) {
+    appendConsole('err', `Gagal menghubungkan Serial: ${err.message}`);
+    port = null;
+  }
+}
+
+async function disconnectSerial() {
+  readLoopActive = false;
+  try {
+    if (writer) {
+      await sendRaw('mode table');
+      writer.releaseLock();
+      writer = null;
+    }
+  } catch (_) {}
+  try {
+    if (reader) {
+      try { await reader.cancel(); } finally {
+        reader.releaseLock();
+        reader = null;
+      }
+    }
+  } catch (_) {}
+  try {
+    if (port) await port.close();
+  } catch (_) {} finally {
+    port = null;
+  }
+
+  setConnUI('offline', 'TERPUTUS');
+  document.getElementById('btnConnect').textContent = 'Hubungkan USB';
+  document.getElementById('btnConnect').classList.replace('btn-danger', 'btn-primary');
+  appendConsole('sys', 'Koneksi USB Serial diputuskan.');
+}
+
+async function readSerialLoop() {
+  const decoder = new TextDecoder();
+  while (readLoopActive && reader) {
+    try {
+      const { value, done } = await reader.read();
+      if (done) {
+        if (readLoopActive) await disconnectSerial();
+        break;
+      }
+      if (value) {
+        rxBuffer += decoder.decode(value, { stream: true });
+        const lines = rxBuffer.split(/\r?\n/);
+        rxBuffer = lines.pop() || '';
+        for (const line of lines) {
+          handleIncomingLine(line.trim());
+        }
+      }
+    } catch (err) {
+      if (readLoopActive) {
+        appendConsole('err', `Koneksi Serial terputus: ${err.message}`);
+        await disconnectSerial();
+      }
+      break;
+    }
+  }
+}
+
+async function sendRaw(cmd) {
+  if (demoMode) {
+    handleDemoCommand(cmd);
+    return;
+  }
+  if (!writer) {
+    appendConsole('err', `Tidak terhubung ke ESP32. Perintah '${cmd}' dibatalkan.`);
+    return;
+  }
+  try {
+    await writer.write(new TextEncoder().encode(cmd + '\n'));
+    appendConsole('tx', `> ${cmd}`);
+  } catch (err) {
+    appendConsole('err', `Gagal mengirim '${cmd}': ${err.message}`);
+  }
+}
+
+function sendCmd(cmd) {
+  sendRaw(cmd);
+}
+
+// ============================================================================
+// PARSING DATA MASUK (TELEMETRI JSON, CONFIG JSON, DAN LOG TEKS)
+// ============================================================================
+function handleIncomingLine(line) {
+  if (!line) return;
+
+  if (line.startsWith('{') && line.endsWith('}')) {
+    try {
+      const obj = JSON.parse(line);
+      if (obj.cfg) {
+        bmsCfg = { ...bmsCfg, ...obj.cfg };
+        populateSettingsForm(bmsCfg);
+        applyControlModeUI(bmsCfg.ctrl_mode || 'DEFAULT');
+        appendConsole('sys', `Konfigurasi tersinkronkan (Mode: ${bmsCfg.ctrl_mode}).`);
+        return;
+      }
+      if (typeof obj.ms !== 'undefined' && obj.ch1_nuc) {
+        if (document.getElementById('chkShowRawJson').checked) {
+          appendConsole('rx', line);
+        }
+        updateDashboard(obj);
+        return;
+      }
+    } catch (_) {
+      // Bukan JSON valid -> tampilkan sebagai log biasa
+    }
+  }
+
+  appendConsole('rx', line);
+}
+
+// ============================================================================
+// MODE DEFAULT (OTOMATIS BMS) vs MODE MANUAL (USER)
+// ============================================================================
+function switchControlMode(targetMode) {
+  if (targetMode === 'DEFAULT') {
+    applyControlModeUI('DEFAULT');
+    if (port || demoMode) sendCmd('sysmode default');
+  } else {
+    applyControlModeUI('MANUAL');
+    if (port || demoMode) sendCmd('sysmode manual');
+  }
+}
+
+function applyControlModeUI(mode) {
+  controlMode = mode === 'MANUAL' ? 'MANUAL' : 'DEFAULT';
+  const isManual = controlMode === 'MANUAL';
+
+  const btnDef = document.getElementById('btnModeDefault');
+  const btnMan = document.getElementById('btnModeManual');
+  btnDef.classList.toggle('active-default', !isManual);
+  btnMan.classList.toggle('active-manual', isManual);
+
+  document.querySelectorAll('.manual-only').forEach((el) => {
+    el.disabled = !isManual;
+  });
+  document.querySelectorAll('.manual-input').forEach((el) => {
+    el.disabled = !isManual;
+  });
+
+  const lockBadge = document.getElementById('mosfetLockBadge');
+  if (lockBadge) {
+    lockBadge.textContent = isManual ? 'KONTROL MANUAL AKTIF' : 'TERKUNCI (MODE DEFAULT)';
+    lockBadge.classList.toggle('unlocked', isManual);
+  }
+
+  const hint = document.getElementById('tabModeHint');
+  if (hint) {
+    hint.innerHTML = isManual
+      ? '<strong style="color:#fcd34d">Mode Manual aktif</strong> — seluruh saklar MOSFET, proteksi &amp; parameter dapat diatur.'
+      : 'Mode Default aktif — pindah ke <strong>Mode Manual</strong> untuk mengubah kontrol &amp; parameter.';
+  }
+}
+
+// ============================================================================
+// UPDATE DASHBOARD TELEMETRI REAL-TIME
+// ============================================================================
+function updateDashboard(d) {
+  lastTelemetry = d;
+
+  // Sinkronkan mode kontrol bila berbeda
+  if (d.ctrl && d.ctrl !== controlMode) {
+    applyControlModeUI(d.ctrl);
+  }
+
+  // --- CH1 (4S / PSU 19V) ---
+  setText('ch1Volt', d.ch1_nuc.v.toFixed(3));
+  setText('ch1VoltRaw', (d.ch1_nuc.v_raw ?? d.ch1_nuc.v).toFixed(3));
+  setText('ch1Curr', d.ch1_nuc.i.toFixed(3));
+  setText('ch1Shunt', d.ch1_nuc.shunt_mv.toFixed(2));
+  setText('ch1Pow', `${d.ch1_nuc.p.toFixed(2)} W`);
+  setText('ch1Mah', `${d.ch1_nuc.mah.toFixed(1)} mAh`);
+  setText('ch1Soc', d.ch1_nuc.src === 'PSU_19V' ? 'PSU' : `${d.ch1_nuc.soc.toFixed(1)}%`);
+  setText('ch1Dod', d.ch1_nuc.src === 'PSU_19V' ? '0.0%' : `${d.ch1_nuc.dod.toFixed(1)}%`);
+  updateDodBar('ch1DodBar', d.ch1_nuc.src === 'BAT_4S' ? d.ch1_nuc.dod : 0);
+  updateSourceBadge('src4sBadge', d.ch1_nuc.src, '19V');
+
+  const swNuc = !!d.sw.nuc;
+  setSwText('ch1SwTxt', swNuc ? 'ON' : 'OFF', swNuc);
+
+  // --- CH2 (3S MCU / PSU 15V) ---
+  setText('ch2Volt', d.ch2_mcu.v.toFixed(3));
+  setText('ch2VoltRaw', (d.ch2_mcu.v_raw ?? d.ch2_mcu.v).toFixed(3));
+  setText('ch2Curr', d.ch2_mcu.i.toFixed(3));
+  setText('ch2Shunt', d.ch2_mcu.shunt_mv.toFixed(2));
+  setText('ch2Pow', `${d.ch2_mcu.p.toFixed(2)} W`);
+  setText('ch2Mah', `${d.ch2_mcu.mah.toFixed(1)} mAh`);
+  setText('ch2Soc', d.ch2_mcu.src === 'PSU_15V' ? 'PSU' : `${d.ch2_mcu.soc.toFixed(1)}%`);
+  setText('ch2Dod', d.ch2_mcu.src === 'PSU_15V' ? '0.0%' : `${d.ch2_mcu.dod.toFixed(1)}%`);
+  updateDodBar('ch2DodBar', d.ch2_mcu.src === 'BAT_3S' ? d.ch2_mcu.dod : 0);
+  updateSourceBadge('src3sBadge', d.ch2_mcu.src, '15V');
+  updateSourceBadge('src3sServoBadge', d.ch2_mcu.src, '15V');
+
+  const swJet = !!d.sw.jet;
+  const swOcr = !!d.sw.ocr;
+  const swSrv = !!d.sw.srv;
+  setSwText('ch2SwTxt', `${swJet ? 'ON' : 'OFF'} / ${swOcr ? 'ON' : 'OFF'}`, swJet || swOcr);
+
+  // --- CH3 (3S SERVO) ---
+  setText('ch3Volt', d.ch3_srv.v.toFixed(3));
+  setText('ch3VoltRaw', (d.ch3_srv.v_raw ?? d.ch3_srv.v).toFixed(3));
+  setText('ch3Curr', d.ch3_srv.i.toFixed(3));
+  setText('ch3Shunt', d.ch3_srv.shunt_mv.toFixed(2));
+  setText('ch3Pow', `${d.ch3_srv.p.toFixed(2)} W`);
+  setText('ch3Mah', `${d.ch3_srv.mah.toFixed(1)} mAh`);
+  setSwText('ch3SwTxt', swSrv ? 'ON' : 'OFF', swSrv);
+
+  const srvPct = Math.min(100, Math.max(0, (Math.abs(d.ch3_srv.i) / 15.0) * 100));
+  setText('ch3LoadPct', `${srvPct.toFixed(0)}%`);
+  document.getElementById('ch3LoadBar').style.width = `${srvPct}%`;
+
+  // --- LEDs di Tab Kontrol ---
+  updateLed('ledNuc', swNuc);
+  updateLed('ledJet', swJet);
+  updateLed('ledOcr', swOcr);
+  updateLed('ledSrv', swSrv);
+
+  // --- Kesehatan Sistem ---
+  setText('sysTotalW', `${d.total_w.toFixed(2)} W`);
+
+  const pvEl = document.getElementById('sysPv');
+  pvEl.textContent = d.pv ? 'HIGH (OK)' : 'LOW';
+  pvEl.className = d.pv ? 'txt-on' : 'txt-warn';
+
+  const t0 = d.temp_c?.[0];
+  const t1 = d.temp_c?.[1];
+  setText('sysTemp1', t0 > -100 ? `${t0.toFixed(2)} °C` : 'N/A');
+  setText('sysTemp2', t1 > -100 ? `${t1.toFixed(2)} °C` : 'N/A');
+
+  const protEl = document.getElementById('sysProt');
+  protEl.textContent = d.prot ? 'ON (AKTIF)' : 'OFF (BYPASS)';
+  protEl.className = d.prot ? 'txt-on' : 'txt-warn';
+
+  const buzzPatIdx = d.buzz?.pat ?? 0;
+  const buzzName = BUZZ_PAT_NAMES[buzzPatIdx] || `PAT_${buzzPatIdx}`;
+  const buzzMute = !!d.buzz?.mute;
+  const buzzModeStr = d.buzz?.passive ? 'Passive' : 'Active';
+  setText('sysBuzz', buzzMute ? `MUTE (${buzzModeStr})` : `${buzzName}`);
+  const buzzPatEl = document.getElementById('buzzPatLabel');
+  buzzPatEl.textContent = buzzMute ? 'MUTED' : buzzName;
+  buzzPatEl.className = `mini-badge ${buzzPatIdx >= 5 ? 'crit' : buzzPatIdx > 0 ? 'warn' : 'ok'}`;
+
+  // System status
+  const stBadge = document.getElementById('sysStateBadge');
+  if (d.fault > 0) {
+    stBadge.textContent = 'Gangguan aktif';
+  } else if (d.state === 'PRE_CHECK') {
+    const remS = ((d.pre_rem_ms || 0) / 1000).toFixed(1);
+    stBadge.textContent = `Pemeriksaan awal · ${remS} dtk`;
+  } else if (!d.prot || d.warn) {
+    stBadge.textContent = d.prot ? 'Peringatan aktif' : 'Proteksi nonaktif';
+  } else {
+    stBadge.textContent = 'Beroperasi normal';
+  }
+
+  // Warning & Fault Badges
+  const activeWarns = decodeBitmask(d.warn || 0, WARN_BITS);
+  const activeFaults = decodeBitmask(d.fault || 0, FAULT_BITS);
+  renderBadges('warnBadges', activeWarns, 'warn');
+  renderBadges('faultBadges', activeFaults, 'crit');
+
+  // Top Alert Banner (Pre-Check / Fault / Wait Reconnect)
+  const wait4s = d.wait_rec?.[0] === 1;
+  const wait3s = d.wait_rec?.[1] === 1;
+  if (activeFaults.length > 0) {
+    showBanner(
+      'danger',
+      `Gangguan aktif: ${activeFaults.join(', ')}`,
+      !boardMode
+    );
+  } else if (d.state === 'PRE_CHECK') {
+    const remS = ((d.pre_rem_ms || 0) / 1000).toFixed(1);
+    showBanner(
+      'info',
+      `Pemeriksaan awal berlangsung. Semua MOSFET mati selama ${remS} detik.`
+    );
+  } else if (wait4s || wait3s) {
+    const which = [wait4s ? '4S' : '', wait3s ? '3S' : ''].filter(Boolean).join(' & ');
+    showBanner(
+      'warn',
+      `Pasang kembali baterai ${which} untuk memulai ulang sistem setelah pemutusan daya.`
+    );
+  } else if (boardMode || 'serial' in navigator) {
+    hideBanner();
+  }
+
+  // --- Grafik & CSV Logger ---
+  if (!chartPaused) {
+    pushHistory(history.v1, d.ch1_nuc.v);
+    pushHistory(history.v2, d.ch2_mcu.v);
+    pushHistory(history.v3, d.ch3_srv.v);
+    pushHistory(history.i1, d.ch1_nuc.i);
+    pushHistory(history.i2, d.ch2_mcu.i);
+    pushHistory(history.i3, d.ch3_srv.i);
+    setText('sampleCount', `${history.v1.length} sampel`);
+    drawAllCharts();
+  }
+
+  if (csvRecording) {
+    csvRows.push([
+      new Date().toISOString(),
+      d.ms, d.state, d.ctrl || controlMode,
+      d.ch1_nuc.src, d.ch1_nuc.v.toFixed(3), d.ch1_nuc.i.toFixed(3), d.ch1_nuc.p.toFixed(2), d.ch1_nuc.dod.toFixed(1),
+      d.ch2_mcu.src, d.ch2_mcu.v.toFixed(3), d.ch2_mcu.i.toFixed(3), d.ch2_mcu.p.toFixed(2), d.ch2_mcu.dod.toFixed(1),
+      d.ch3_srv.v.toFixed(3), d.ch3_srv.i.toFixed(3), d.ch3_srv.p.toFixed(2),
+      d.total_w.toFixed(2),
+      (t0 ?? -127).toFixed(2), (t1 ?? -127).toFixed(2),
+      d.pv, d.sw.nuc, d.sw.jet, d.sw.ocr, d.sw.srv, d.warn, d.fault
+    ].join(','));
+  }
+}
+
+// ============================================================================
+// PENGATURAN & KALIBRASI (SYNC & SEND)
+// ============================================================================
+function populateSettingsForm(c) {
+  setVal('cfgPreMs', c.pre_ms);
+  setVal('cfgPreShort', Number(c.pre_short_a).toFixed(2));
+  setVal('cfgDod1', Number(c.dod1).toFixed(1));
+  setVal('cfgDod2', Number(c.dod2).toFixed(1));
+  setVal('cfgDodCut', Number(c.dod_cut).toFixed(1));
+  setVal('cfgOcp1', Number(c.ocp1).toFixed(2));
+  setVal('cfgOcp2', Number(c.ocp2).toFixed(2));
+  setVal('cfgOcp3', Number(c.ocp3).toFixed(2));
+  setVal('cfgOvp4s', Number(c.ovp4s).toFixed(2));
+  setVal('cfgOvp3s', Number(c.ovp3s).toFixed(2));
+  setVal('cfgPsu4s', Number(c.psu4s_min).toFixed(2));
+  setVal('cfgPsu3s', Number(c.psu3s_min).toFixed(2));
+  setVal('cfgTempWarn', Number(c.temp_warn).toFixed(1));
+  setVal('cfgTempCut', Number(c.temp_cut).toFixed(1));
+  setVal('cfgVoff1', Number(c.voff1).toFixed(4));
+  setVal('cfgVoff2', Number(c.voff2).toFixed(4));
+  setVal('cfgVoff3', Number(c.voff3).toFixed(4));
+  setVal('cfgIgain1', Number(c.igain1).toFixed(3));
+  setVal('cfgIgain2', Number(c.igain2).toFixed(3));
+  setVal('cfgIgain3', Number(c.igain3).toFixed(3));
+  if (c.shunt_mohm) setText('shuntInfo', `${Number(c.shunt_mohm).toFixed(4)} mΩ`);
+}
+
+async function applyAllSettings() {
+  if (controlMode !== 'MANUAL') {
+    alert('Aktifkan Mode Manual terlebih dahulu untuk mengubah parameter.');
+    return;
+  }
+  const pairs = [
+    ['pre_ms', getVal('cfgPreMs')],
+    ['pre_short_a', getVal('cfgPreShort')],
+    ['dod1', getVal('cfgDod1')],
+    ['dod2', getVal('cfgDod2')],
+    ['dod_cut', getVal('cfgDodCut')],
+    ['ocp1', getVal('cfgOcp1')],
+    ['ocp2', getVal('cfgOcp2')],
+    ['ocp3', getVal('cfgOcp3')],
+    ['ovp4s', getVal('cfgOvp4s')],
+    ['ovp3s', getVal('cfgOvp3s')],
+    ['psu4s_min', getVal('cfgPsu4s')],
+    ['psu3s_min', getVal('cfgPsu3s')],
+    ['temp_warn', getVal('cfgTempWarn')],
+    ['temp_cut', getVal('cfgTempCut')],
+  ];
+  for (const [k, v] of pairs) {
+    if (v !== '' && !isNaN(Number(v))) {
+      await sendRaw(`set ${k} ${v}`);
+      await sleep(45);
+    }
+  }
+  appendConsole('sys', 'Seluruh parameter proteksi telah dikirim ke ESP32. Klik "Simpan ke Flash NVS" bila ingin permanen.');
+}
+
+async function applyCalibrationInputs() {
+  if (controlMode !== 'MANUAL') {
+    alert('Aktifkan Mode Manual terlebih dahulu untuk mengubah tuning kalibrasi.');
+    return;
+  }
+  const pairs = [
+    ['voff1', getVal('cfgVoff1')],
+    ['voff2', getVal('cfgVoff2')],
+    ['voff3', getVal('cfgVoff3')],
+    ['igain1', getVal('cfgIgain1')],
+    ['igain2', getVal('cfgIgain2')],
+    ['igain3', getVal('cfgIgain3')],
+  ];
+  for (const [k, v] of pairs) {
+    if (v !== '' && !isNaN(Number(v))) {
+      await sendRaw(`set ${k} ${v}`);
+      await sleep(45);
+    }
+  }
+}
+
+function calibrateVoltage(target, inputId) {
+  const val = parseFloat(getVal(inputId));
+  if (isNaN(val) || val < 3 || val > 26) {
+    alert('Masukkan tegangan referensi multimeter yang valid (mis. 16.635 untuk 4S atau 11.777 untuk 3S).');
+    return;
+  }
+  sendCmd(`calv ${target} ${val.toFixed(3)}`);
+}
+
+function confirmFactoryReset() {
+  if (confirm('Kembalikan seluruh pengaturan & kalibrasi ke Default Pabrik (config.h)?')) {
+    sendCmd('loaddef');
+  }
+}
+
+// ============================================================================
+// GRAFIK CANVAS REAL-TIME (ZERO DEPENDENCY, CRISP HIDPI)
+// ============================================================================
+function drawAllCharts() {
+  const palette = getComputedStyle(document.documentElement);
+  const channelColors = ['--cyan', '--green', '--amber'].map((name) => palette.getPropertyValue(name).trim());
+  drawLineChart('voltCanvas', [
+    { data: history.v1, color: channelColors[0] },
+    { data: history.v2, color: channelColors[1] },
+    { data: history.v3, color: channelColors[2] },
+  ], 'V', 0, 22);
+
+  drawLineChart('currCanvas', [
+    { data: history.i1, color: channelColors[0] },
+    { data: history.i2, color: channelColors[1] },
+    { data: history.i3, color: channelColors[2] },
+  ], 'A', 0, null);
+}
+
+function drawLineChart(canvasId, series, unit, minFloor, fixedMax) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0) return;
+
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width;
+  const H = rect.height;
+  const padL = 44, padR = 12, padT = 12, padB = 20;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Tentukan skala Y otomatis atau tetap
+  let maxV = fixedMax || 2.0;
+  if (!fixedMax) {
+    let peak = 1.0;
+    for (const s of series) {
+      for (const v of s.data) if (v > peak) peak = v;
+    }
+    maxV = Math.ceil(peak * 1.25 * 2) / 2;
+  }
+  const minV = minFloor ?? 0;
+
+  // Grid horizontal & label Y
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#8b9bb8';
+  ctx.font = '11px Consolas, monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+
+  const gridLines = 4;
+  for (let g = 0; g <= gridLines; g++) {
+    const y = padT + (plotH * g) / gridLines;
+    const val = maxV - ((maxV - minV) * g) / gridLines;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+    ctx.fillText(`${val.toFixed(1)}${unit}`, padL - 6, y);
+  }
+
+  if (series[0].data.length === 0) {
+    ctx.textAlign = 'center';
+    ctx.font = '12px system-ui';
+    ctx.fillText('Menunggu data', padL + plotW / 2, padT + plotH / 2 - 10);
+    return;
+  }
+
+  // Plot setiap seri
+  for (const s of series) {
+    if (s.data.length < 2) continue;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    s.data.forEach((v, idx) => {
+      const x = padL + (idx / (MAX_POINTS - 1)) * plotW;
+      const clamped = Math.max(minV, Math.min(maxV, v));
+      const y = padT + plotH - ((clamped - minV) / (maxV - minV)) * plotH;
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+}
+
+function toggleChartPause() {
+  chartPaused = !chartPaused;
+  document.getElementById('btnPauseChart').textContent = chartPaused ? 'Lanjutkan grafik' : 'Jeda grafik';
+}
+
+function clearCharts() {
+  history.v1.length = history.v2.length = history.v3.length = 0;
+  history.i1.length = history.i2.length = history.i3.length = 0;
+  setText('sampleCount', '0 sampel');
+  drawAllCharts();
+}
+
+function toggleCsvRecording() {
+  const btn = document.getElementById('btnRecordCsv');
+  if (!csvRecording) {
+    csvRows = [
+      'timestamp,uptime_ms,state,ctrl_mode,src_4s,ch1_v,ch1_i,ch1_w,dod_4s,src_3s,ch2_v,ch2_i,ch2_w,dod_3s,ch3_v,ch3_i,ch3_w,total_w,temp1_c,temp2_c,pv,sw_nuc,sw_jet,sw_ocr,sw_srv,warn_mask,fault_mask'
+    ];
+    csvRecording = true;
+    btn.textContent = 'Hentikan dan unduh CSV';
+    btn.classList.add('btn-recording');
+    appendConsole('sys', 'Perekaman CSV dimulai...');
+  } else {
+    csvRecording = false;
+    btn.textContent = 'Rekam CSV';
+    btn.classList.remove('btn-recording');
+    if (csvRows.length > 1) {
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BMS_BRONE_log_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      appendConsole('sys', `File CSV diunduh (${csvRows.length - 1} baris data).`);
+    }
+  }
+}
+
+// ============================================================================
+// MODE SIMULASI OFFLINE (UNTUK PREVIEW & UJI UI TANPA ESP32)
+// ============================================================================
+let simState = {
+  sw: { nuc: 1, jet: 1, ocr: 1, srv: 1 },
+  prot: 1,
+  buzzPat: 0,
+  buzzMute: 0,
+  buzzPassive: 1,
+  preMs: 5000,
+  fault: 0,
+};
+
+function toggleDemoMode() {
+  if (demoMode) stopDemoMode();
+  else startDemoMode();
+}
+
+function startDemoMode() {
+  if (port) disconnectSerial();
+  demoMode = true;
+  demoTick = 0;
+  simState.preMs = bmsCfg.pre_ms || 5000;
+  simState.fault = 0;
+  setConnUI('demo', 'MODE SIMULASI');
+  document.getElementById('btnDemo').textContent = 'Stop Simulasi';
+  appendConsole('sys', 'Mode Simulasi aktif — menampilkan pre-check 5 detik lalu telemetri virtual.');
+
+  demoTimer = setInterval(() => {
+    demoTick++;
+    const elapsedMs = demoTick * 500;
+    const inPre = elapsedMs < simState.preMs;
+    const wave = Math.sin(demoTick * 0.25);
+
+    const v4 = 16.635 + wave * 0.03;
+    const v3 = 11.777 + wave * 0.025;
+    const i1 = inPre ? 0.02 : (simState.sw.nuc ? 1.85 + Math.abs(wave) * 0.45 : 0.01);
+    const i2 = inPre ? 0.02 : ((simState.sw.jet || simState.sw.ocr) ? 1.40 + Math.abs(wave) * 0.35 : 0.01);
+    const i3 = inPre ? 0.01 : (simState.sw.srv ? 2.60 + Math.abs(Math.cos(demoTick * 0.3)) * 1.4 : 0.01);
+
+    updateDashboard({
+      ms: elapsedMs,
+      state: inPre ? 'PRE_CHECK' : 'RUNNING',
+      pre_rem_ms: inPre ? Math.max(0, simState.preMs - elapsedMs) : 0,
+      ctrl: controlMode,
+      ch1_nuc: { src: 'BAT_4S', v: v4, v_raw: v4 - bmsCfg.voff1, i: i1, p: v4 * i1, shunt_mv: i1 * 9.09, mah: demoTick * 0.25, soc: 97.0, dod: 3.0 },
+      ch2_mcu: { src: 'BAT_3S', v: v3, v_raw: v3 - bmsCfg.voff2, i: i2, p: v3 * i2, shunt_mv: i2 * 9.09, mah: demoTick * 0.19, soc: 66.2, dod: 33.8 },
+      ch3_srv: { v: v3, v_raw: v3 - bmsCfg.voff3, i: i3, p: v3 * i3, shunt_mv: i3 * 9.09, mah: demoTick * 0.36 },
+      total_w: v4 * i1 + v3 * (i2 + i3),
+      temp_c: [34.2 + wave * 0.3, 35.8 + wave * 0.4],
+      pv: 1,
+      sw: inPre ? { nuc: 0, jet: 0, ocr: 0, srv: 0 } : { ...simState.sw },
+      buzz: { pat: simState.buzzPat, mute: simState.buzzMute, passive: simState.buzzPassive },
+      wait_rec: [0, 0],
+      prot: simState.prot,
+      warn: 0,
+      fault: simState.fault,
+    });
+  }, 500);
+}
+
+function stopDemoMode() {
+  demoMode = false;
+  if (demoTimer) clearInterval(demoTimer);
+  demoTimer = null;
+  setConnUI('offline', 'TERPUTUS');
+  document.getElementById('btnDemo').textContent = 'Simulasi';
+  hideBanner();
+  appendConsole('sys', 'Mode Simulasi dihentikan.');
+}
+
+function handleDemoCommand(cmd) {
+  appendConsole('tx', `> [SIM] ${cmd}`);
+  const c = cmd.trim().toLowerCase();
+  if (c === 'sysmode default') { applyControlModeUI('DEFAULT'); simState.prot = 1; }
+  else if (c === 'sysmode manual') { applyControlModeUI('MANUAL'); }
+  else if (c === 'nuc on') simState.sw.nuc = 1;
+  else if (c === 'nuc off') simState.sw.nuc = 0;
+  else if (c === 'jetson on') simState.sw.jet = 1;
+  else if (c === 'jetson off') simState.sw.jet = 0;
+  else if (c === 'opencr on') simState.sw.ocr = 1;
+  else if (c === 'opencr off') simState.sw.ocr = 0;
+  else if (c === 'servo on') simState.sw.srv = 1;
+  else if (c === 'servo off') simState.sw.srv = 0;
+  else if (c === 'all on') simState.sw = { nuc: 1, jet: 1, ocr: 1, srv: 1 };
+  else if (c === 'all off') simState.sw = { nuc: 0, jet: 0, ocr: 0, srv: 0 };
+  else if (c === 'prot on') simState.prot = 1;
+  else if (c === 'prot off') simState.prot = 0;
+  else if (c === 'mute') simState.buzzMute = 1;
+  else if (c === 'unmute') simState.buzzMute = 0;
+  else if (c === 'buzz passive') simState.buzzPassive = 1;
+  else if (c === 'buzz active') simState.buzzPassive = 0;
+  else if (c === 'testbuzz 4s75') simState.buzzPat = 1;
+  else if (c === 'testbuzz 4s85') simState.buzzPat = 2;
+  else if (c === 'testbuzz 3s75') simState.buzzPat = 3;
+  else if (c === 'testbuzz 3s85') simState.buzzPat = 4;
+  else if (c === 'testbuzz nokia') simState.buzzPat = 5;
+  else if (c === 'testbuzz off') simState.buzzPat = 0;
+  else if (c === 'reload') { demoTick = 0; simState.fault = 0; }
+  else if (c === 'reset') simState.fault = 0;
+  appendConsole('rx', `[SIM-OK] ${cmd}`);
+}
+
+// ============================================================================
+// UI HELPERS & CONSOLE
+// ============================================================================
+function openTab(tabId) {
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tabId);
+  });
+  document.querySelectorAll('.tab-pane').forEach((p) => {
+    p.classList.toggle('active', p.id === tabId);
+  });
+}
+
+function handleManualConsoleSubmit(e) {
+  e.preventDefault();
+  const inp = document.getElementById('consoleInput');
+  const cmd = inp.value.trim();
+  if (!cmd) return;
+  cmdHistory.push(cmd);
+  if (cmdHistory.length > 50) cmdHistory.shift();
+  cmdHistIdx = -1;
+  sendCmd(cmd);
+  inp.value = '';
+}
+
+function appendConsole(type, msg) {
+  const out = document.getElementById('consoleOutput');
+  if (!out) return;
+  const ts = new Date().toLocaleTimeString('id-ID', { hour12: false });
+  const div = document.createElement('div');
+  div.className = `log-line log-${type}`;
+  div.innerHTML = `<span class="log-ts">[${ts}]</span>${escapeHtml(msg)}`;
+  out.appendChild(div);
+  while (out.children.length > 400) out.removeChild(out.firstChild);
+  if (document.getElementById('chkAutoScroll').checked) {
+    out.scrollTop = out.scrollHeight;
+  }
+}
+
+function clearConsole() {
+  document.getElementById('consoleOutput').innerHTML = '';
+}
+
+function setConnUI(cls, label) {
+  const pill = document.getElementById('connPill');
+  pill.className = `status-pill pill-${cls}`;
+  setText('connLabel', label);
+  if (cls === 'offline') {
+    setText('sysStateBadge', lastTelemetry ? 'Data terakhir · terputus' : 'Menunggu data');
+  }
+}
+
+function showBanner(level, message, withActions = false) {
+  const el = document.getElementById('alertBanner');
+  el.className = `alert-banner ${level}`;
+  el.innerHTML = `<span>${escapeHtml(message)}</span>` + (withActions
+    ? `<div class="quick-bar"><button class="btn btn-sm btn-outline" onclick="sendCmd('reset')">Reset Fault</button><button class="btn btn-sm btn-warn" onclick="sendCmd('reload')">Reload 5s</button></div>`
+    : '');
+}
+
+function hideBanner() {
+  document.getElementById('alertBanner').classList.add('hidden');
+}
+
+function updateSourceBadge(elId, src, psuVoltLabel) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (src === 'PSU_19V' || src === 'PSU_15V') {
+    el.textContent = `Adaptor ${psuVoltLabel}`;
+    el.className = 'src-badge src-psu';
+  } else if (src === 'BAT_4S') {
+    el.textContent = 'Baterai Li-ion 4S';
+    el.className = 'src-badge src-bat';
+  } else if (src === 'BAT_3S') {
+    el.textContent = 'Baterai LiPo 3S';
+    el.className = 'src-badge src-bat';
+  } else {
+    el.textContent = 'Tanpa suplai';
+    el.className = 'src-badge src-offline';
+  }
+}
+
+function updateDodBar(elId, dodPct) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const clamped = Math.max(0, Math.min(100, dodPct));
+  el.style.width = `${clamped}%`;
+  el.className = 'progress-fill' + (clamped >= 92 ? ' fill-crit' : clamped >= 75 ? ' fill-warn' : '');
+}
+
+function updateLed(elId, isOn) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = isOn ? 'ON' : 'OFF';
+  el.className = `led ${isOn ? 'on' : 'off'}`;
+}
+
+function setSwText(elId, txt, isOn) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = txt;
+  el.className = isOn ? 'txt-on' : 'txt-off';
+}
+
+function decodeBitmask(mask, table) {
+  const out = [];
+  for (const [bit, label] of table) {
+    if ((mask & (1 << bit)) !== 0) out.push(label);
+  }
+  return out;
+}
+
+function renderBadges(containerId, items, cls) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  if (items.length === 0) {
+    el.innerHTML = '<span class="mini-badge ok">NONE</span>';
+  } else {
+    el.innerHTML = items.map((t) => `<span class="mini-badge ${cls}">${escapeHtml(t)}</span>`).join('');
+  }
+}
+
+function pushHistory(arr, val) {
+  arr.push(val);
+  if (arr.length > MAX_POINTS) arr.shift();
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+function setVal(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.value = val;
+}
+function getVal(id) {
+  const el = document.getElementById(id);
+  return el ? el.value : '';
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+</script>
+</body>
+</html>
