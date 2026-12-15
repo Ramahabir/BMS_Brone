@@ -1109,8 +1109,8 @@ canvas { height: 186px; background: #14171f; border-color: var(--border); }
           <div class="record-time">
             <strong id="boardRecordTime">00:00</strong><span>/ 60:00</span>
           </div>
-          <progress id="boardRecordProgress" aria-label="Durasi rekaman dari batas satu jam" max="7200" value="0"></progress>
-          <p id="boardRecordDetail">2 Hz · Tersimpan di ESP32</p>
+          <progress id="boardRecordProgress" aria-label="Durasi rekaman dari batas satu jam" max="36000" value="0"></progress>
+          <p id="boardRecordDetail">10 Hz · Tersimpan di ESP32</p>
         </div>
         <p class="usb-record-info">Rekam telemetri sesi USB atau simulasi.</p>
         <div class="record-actions">
@@ -1790,17 +1790,21 @@ function showRecordingStatus(status, message) {
   button.classList.toggle('btn-outline', saved || active);
   document.getElementById('btnBoardDownload').hidden = !saved;
   const samples = status?.samples ?? 0;
-  const seconds = Math.floor(samples / 2);
+  const sampleMs = status?.sample_ms ?? (status?.limit === 7200 ? 500 : 100);
+  const frequency = 1000 / sampleMs;
+  const seconds = Math.floor(samples * sampleMs / 1000);
   const time = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
   setText('boardRecordTime', status ? time : '—');
-  document.getElementById('boardRecordProgress').value = samples;
+  const progress = document.getElementById('boardRecordProgress');
+  progress.max = status?.limit ?? 36000;
+  progress.value = samples;
   const phase = message || (status?.error ? 'Galat penyimpanan'
     : !status?.available ? 'Penyimpanan tidak tersedia'
     : active ? 'Merekam' : saved ? 'Siap diunduh' : 'Siap merekam');
   const badge = document.getElementById('boardRecordStatus');
   if (badge.textContent !== phase) badge.textContent = phase;
   badge.dataset.state = active ? 'recording' : saved ? 'saved' : 'idle';
-  setText('boardRecordDetail', samples ? `${samples.toLocaleString('id-ID')} sampel · 2 Hz` : '2 Hz · Tersimpan di ESP32');
+  setText('boardRecordDetail', samples ? `${samples.toLocaleString('id-ID')} sampel · ${frequency} Hz` : `${frequency} Hz · Tersimpan di ESP32`);
 }
 
 async function pollBoardRecording() {

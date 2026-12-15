@@ -17,12 +17,12 @@
 #include "dashboard_assets.h"
 
 namespace BroneAp {
-constexpr uint32_t SampleMs = 500;
-constexpr uint32_t MaxSamples = 7200;
-constexpr uint32_t DurationMs = SampleMs * MaxSamples;
+constexpr uint32_t SampleMs = 100;
+constexpr uint32_t DurationMs = 60 * 60 * 1000;
+constexpr uint32_t MaxSamples = DurationMs / SampleMs;
 constexpr char Partition[] = "brone_log";
 constexpr char MountedLogPath[] = "/brone/recording-v1.bin";
-constexpr uint32_t SyncIntervalSamples = 16;
+constexpr uint32_t SyncIntervalSamples = 8000 / SampleMs;
 
 struct Sample {
   uint32_t uptimeMs;
@@ -205,9 +205,10 @@ static esp_err_t reportStatus(httpd_req_t *req, int code = 200) {
   char json[160];
   xSemaphoreTake(logMutex, portMAX_DELAY);
   snprintf(json, sizeof(json),
-           "{\"available\":%s,\"recording\":%s,\"samples\":%u,\"limit\":%u,\"error\":%s}",
+           "{\"available\":%s,\"recording\":%s,\"samples\":%u,\"limit\":%u,\"sample_ms\":%u,\"error\":%s}",
            storageReady ? "true" : "false", recording ? "true" : "false",
            static_cast<unsigned>(sampleCount), static_cast<unsigned>(MaxSamples),
+           static_cast<unsigned>(SampleMs),
            storageError ? "true" : "false");
   xSemaphoreGive(logMutex);
   return reply(req, code, json);
