@@ -117,10 +117,10 @@ public:
     }
 
     // Soft reset then configure all 3 channels enabled, 16-sample averaging,
-    // 1.1 ms bus & shunt conversion times, continuous shunt+bus mode.
+    // 588 us bus and 1.1 ms shunt conversions keep the full cycle under 100 ms.
     reset();
     delay(5);
-    return configure(true, true, true, AVG_16, CT_1100US, CT_1100US);
+    return configure(true, true, true, AVG_16, CT_588US, CT_1100US);
   }
 
   bool isConnected() const { return _connected; }

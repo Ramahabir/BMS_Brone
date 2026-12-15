@@ -406,6 +406,9 @@ BuzzerController::Pattern buzzerTestPattern = BuzzerController::PAT_SILENT;
 
 // Timer scheduler non-blocking
 uint32_t lastSampleMs    = 0;
+uint32_t nextSampleMs    = 0;
+uint32_t sampleSequence  = 0;
+static TaskHandle_t usbTelemetryTaskHandle;
 uint32_t lastTelemetryMs = 0;
 uint8_t  i2cErrorCount   = 0;
 
@@ -947,17 +950,13 @@ void sampleSensorsAndProtect(uint32_t nowMs, float dtHours) {
     uint8_t remainSec = (elapsedPre < cfg.preStartMs)
                             ? static_cast<uint8_t>(((cfg.preStartMs - elapsedPre) + 999UL) / 1000UL)
                             : 0;
-    if (remainSec != preStartLastSec && remainSec > 0) {
+    if (outputMode == OUTPUT_TABLE && remainSec != preStartLastSec && remainSec > 0) {
       preStartLastSec = remainSec;
-      if (outputMode == OUTPUT_JSON) {
-        console.print(buildJsonTelemetry());
-      } else {
-        console.printf("[PRE-CHECK %us] 4S[%s %.2fV %.2fA] | 3S[%s %.2fV MCU:%.2fA SRV:%.2fA] | Fault:%s\n",
+      console.printf("[PRE-CHECK %us] 4S[%s %.2fV %.2fA] | 3S[%s %.2fV MCU:%.2fA SRV:%.2fA] | Fault:%s\n",
                       remainSec,
                       source4sName(source4s), v4s, chData[CH_NUC_4S].currentA,
                       source3sName(source3s), v3sMax, chData[CH_MCU_3S].currentA, chData[CH_SERVO_3S].currentA,
                       buildFaultString(activeFaults).c_str());
-      }
     }
 
     if (activeFaults != FAULT_NONE) {
@@ -1260,7 +1259,7 @@ std::string buildJsonTelemetry() {
   }
 
   snprintf(buf, sizeof(buf),
-    "{\"ms\":%lu,\"state\":\"%s\",\"pre_rem_ms\":%lu,\"ctrl\":\"%s\","
+    "{\"ms\":%lu,\"seq\":%lu,\"state\":\"%s\",\"pre_rem_ms\":%lu,\"ctrl\":\"%s\","
     "\"ch1_nuc\":{\"src\":\"%s\",\"v\":%.3f,\"v_raw\":%.3f,\"i\":%.3f,\"p\":%.2f,\"shunt_mv\":%.2f,\"mah\":%.1f,\"soc\":%.1f,\"dod\":%.1f},"
     "\"ch2_mcu\":{\"src\":\"%s\",\"v\":%.3f,\"v_raw\":%.3f,\"i\":%.3f,\"p\":%.2f,\"shunt_mv\":%.2f,\"mah\":%.1f,\"soc\":%.1f,\"dod\":%.1f},"
     "\"ch3_srv\":{\"v\":%.3f,\"v_raw\":%.3f,\"i\":%.3f,\"p\":%.2f,\"shunt_mv\":%.2f,\"mah\":%.1f},"
@@ -1271,7 +1270,8 @@ std::string buildJsonTelemetry() {
     "\"buzz\":{\"pat\":%u,\"mute\":%d,\"passive\":%d},"
     "\"wait_rec\":[%d,%d],"
     "\"prot\":%d,\"warn\":%lu,\"fault\":%lu}\n",
-    static_cast<unsigned long>(millis()),
+    static_cast<unsigned long>(lastSampleMs),
+    static_cast<unsigned long>(sampleSequence),
     (systemState == SYS_PRE_START) ? "PRE_CHECK" : "RUNNING",
     static_cast<unsigned long>(preRemMs),
     (cfg.controlMode == CTRL_MANUAL) ? "MANUAL" : "DEFAULT",
@@ -1300,29 +1300,16 @@ std::string buildJsonTelemetry() {
   return std::string(buf);
 }
 
-static void publishApSample() {
-  BroneAp::Sample sample{};
-  sample.uptimeMs = millis();
-  sample.warnings = activeWarnings;
-  sample.faults = activeFaults;
-  for (uint8_t ch = 0; ch < 3; ++ch) {
-    sample.voltage[ch] = chData[ch].busVoltageV;
-    sample.current[ch] = chData[ch].currentA;
-    sample.power[ch] = chData[ch].powerW;
+static void usbTelemetryTask(void *) {
+  uint32_t lastSequence = 0;
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    BroneAp::Telemetry packet;
+    if (BroneAp::readTelemetry(packet) && packet.usbStream && packet.sequence != lastSequence) {
+      console.print(packet.json);
+      lastSequence = packet.sequence;
+    }
   }
-  const float v3s = sample.voltage[1] >= RAIL_PRESENT_MIN_V ? sample.voltage[1] : sample.voltage[2];
-  sample.source[0] = classify4sSource(sample.voltage[0]);
-  sample.source[1] = classify3sSource(v3s);
-  sample.depth[0] = getBattery4sDodPercent(sample.voltage[0]);
-  sample.depth[1] = getBattery3sDodPercent(v3s);
-  for (uint8_t sensor = 0; sensor < 2; ++sensor) {
-    sample.temperature[sensor] = tempBus.isSensorValid(sensor) ? tempBus.getTempC(sensor) : NAN;
-  }
-  sample.switches = actualLoads.nuc | (actualLoads.jetson << 1) |
-                    (actualLoads.opencr << 2) | (actualLoads.servo << 3);
-  sample.flags = (systemState == SYS_PRE_START) | ((cfg.controlMode == CTRL_MANUAL) << 1) |
-                 (inaPvHigh << 2);
-  BroneAp::publishSample(sample);
 }
 
 void printTableTelemetry() {
@@ -1433,21 +1420,6 @@ void printTableTelemetry() {
   console.printf(" Fault : %s\n", buildFaultString(activeFaults).c_str());
 }
 
-void publishTelemetry() {
-  if (outputMode == OUTPUT_JSON) {
-    std::string json = buildJsonTelemetry();
-    console.print(json);
-    if (rs485AutoTelemetry) {
-      rs485SendString(json);
-    }
-  } else {
-    printTableTelemetry();
-    if (rs485AutoTelemetry) {
-      rs485SendString(buildJsonTelemetry());
-    }
-  }
-}
-
 // ============================================================================
 // DIAGNOSTIK I2C & SERIAL CLI INTERAKTIF
 // ============================================================================
@@ -1524,7 +1496,14 @@ void processCommand(const char *rawCmd) {
   } else if (cmd == "wifi") {
     BroneAp::printNetwork();
   } else if (cmd == "status") {
-    publishTelemetry();
+    if (outputMode == OUTPUT_JSON) {
+      const std::string json = buildJsonTelemetry();
+      console.print(json);
+      if (rs485AutoTelemetry) rs485SendString(json);
+    } else {
+      printTableTelemetry();
+      if (rs485AutoTelemetry) rs485SendString(buildJsonTelemetry());
+    }
   } else if (cmd == "getcfg") {
     printConfigJson();
   } else if (cmd == "sysmode default" || cmd == "sysmode auto") {
@@ -1883,7 +1862,7 @@ static void initializeFirmware() {
 
     applyRuntimeConfigToHardware();
 
-    // Tunggu 1 siklus konversi (16 avg * 3 ch * 2.2 ms ~= 106 ms) sebelum pembacaan awal
+    // Tunggu 1 siklus konversi (16 avg * 3 ch * (0.588 + 1.1) ms ~= 81 ms) sebelum pembacaan awal
     delay(120);
     for (uint8_t ch = 0; ch < 3; ch++) {
       chData[ch] = ina3221.readChannel(ch);
@@ -1914,7 +1893,11 @@ static void initializeFirmware() {
   }
 
   BroneAp::begin();
+  if (xTaskCreate(usbTelemetryTask, "brone-usb", 3072, nullptr, 1, &usbTelemetryTaskHandle) != pdPASS) {
+    console.println("[USB] Could not start JSON telemetry task.");
+  }
   lastSampleMs    = millis();
+  nextSampleMs    = lastSampleMs + SAMPLE_INTERVAL_MS;
   lastTelemetryMs = millis();
 }
 
@@ -1928,24 +1911,25 @@ static void stepFirmware() {
   tempBus.update(TEMP_INTERVAL_MS);
   buzzer.update();
 
-  // 3. Sampling INA3221 & evaluasi pre-check / proteksi BMS pada 10 Hz
-  if ((now - lastSampleMs) >= SAMPLE_INTERVAL_MS) {
-    float dtHours = static_cast<float>(now - lastSampleMs) / 3600000.0f;
+  // Sample once per interval. Skip missed slots after a long operation.
+  now = millis();
+  if (static_cast<int32_t>(now - nextSampleMs) >= 0) {
+    const uint32_t slots = 1 + (now - nextSampleMs) / SAMPLE_INTERVAL_MS;
+    nextSampleMs += slots * SAMPLE_INTERVAL_MS;
+    sampleSequence += slots;
+    const float dtHours = static_cast<float>(now - lastSampleMs) / 3600000.0f;
     lastSampleMs = now;
     sampleSensorsAndProtect(now, dtHours);
-    publishApSample();
+    const bool usbStream = streamEnabled && outputMode == OUTPUT_JSON;
+    BroneAp::publishTelemetry(buildJsonTelemetry(), sampleSequence, usbStream);
+    if (usbStream && usbTelemetryTaskHandle) xTaskNotifyGive(usbTelemetryTaskHandle);
   }
 
-  static uint32_t lastApTelemetryMs = 0;
-  if (now - lastApTelemetryMs >= TELEMETRY_INTERVAL_MS) {
-    lastApTelemetryMs = now;
-    BroneAp::publishTelemetry(buildJsonTelemetry());
-  }
-
-  // 4. Cetak telemetri berkala (hanya saat fase RUNNING; fase PRE-CHECK mencetak countdown 1s)
-  if (systemState == SYS_RUNNING && streamEnabled && ((now - lastTelemetryMs) >= TELEMETRY_INTERVAL_MS)) {
+  // Keep the human-readable console and shared RS-485 bus at their existing rate.
+  if (systemState == SYS_RUNNING && streamEnabled && now - lastTelemetryMs >= TELEMETRY_INTERVAL_MS) {
     lastTelemetryMs = now;
-    publishTelemetry();
+    if (outputMode == OUTPUT_TABLE) printTableTelemetry();
+    if (rs485AutoTelemetry) rs485SendString(buildJsonTelemetry());
   }
 }
 

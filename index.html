@@ -884,9 +884,9 @@ body { background: var(--bg); }
 .record-status[data-state="saved"] { color: var(--green); }
 .record-time { display: flex; gap: 7px; align-items: baseline; margin: 5px 0 4px; font-variant-numeric: tabular-nums; }
 .record-time strong { font-size: 30px; letter-spacing: -.055em; line-height: 1.1; }
-.record-time span, .board-record-info p, .usb-record-info { color: var(--muted); font-size: 12px; }
-.board-record-info p { margin: 4px 0 0; }
-.board-record-info progress {
+.record-time span, .record-info p { color: var(--muted); font-size: 12px; }
+.record-info p { margin: 4px 0 0; }
+.record-info progress {
   display: block;
   width: 100%;
   height: 4px;
@@ -896,14 +896,14 @@ body { background: var(--bg); }
   overflow: hidden;
   background: var(--border);
 }
-.board-record-info progress::-webkit-progress-bar { background: var(--border); }
-.board-record-info progress::-webkit-progress-value { background: var(--accent); }
-.board-record-info progress::-moz-progress-bar { background: var(--accent); }
+.record-info progress::-webkit-progress-bar { background: var(--border); }
+.record-info progress::-webkit-progress-value { background: var(--accent); }
+.record-info progress::-moz-progress-bar { background: var(--accent); }
 [data-telemetry="stale"] :is(.health-grid, .big-metrics) { opacity: .68; }
 .record-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 .record-actions :is(button,a) { min-height: 36px; }
 #btnBoardDownload { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; order: -1; }
-[data-transport="wifi"] :is(.conn-controls, .mode-control, .section-nav, #perangkat, .workspace-card, #btnRecordCsv, .usb-record-info) { display: none; }
+[data-transport="wifi"] :is(.conn-controls, .mode-control, .section-nav, #perangkat, .workspace-card) { display: none; }
 
 .kpi-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1103,20 +1103,18 @@ canvas { height: 186px; background: #14171f; border-color: var(--border); }
       <section class="card recorder-card" aria-labelledby="recordHeading">
         <div class="overview-heading">
           <h2 id="recordHeading">Rekaman</h2>
-          <span id="boardRecordStatus" class="record-status" role="status" hidden></span>
+          <span id="recordStatus" class="record-status" role="status">Menunggu data</span>
         </div>
-        <div class="board-record-info" hidden>
+        <div class="record-info">
           <div class="record-time">
-            <strong id="boardRecordTime">00:00</strong><span>/ 60:00</span>
+            <strong id="recordTime">00:00</strong><span>/ 60:00</span>
           </div>
-          <progress id="boardRecordProgress" aria-label="Durasi rekaman dari batas satu jam" max="7200" value="0"></progress>
-          <p id="boardRecordDetail">2 Hz · Tersimpan di ESP32</p>
+          <progress id="recordProgress" aria-label="Durasi rekaman dari batas satu jam" max="3600" value="0"></progress>
+          <p id="recordDetail">10 Hz · Disimpan di browser hingga diunduh</p>
         </div>
-        <p class="usb-record-info">Rekam telemetri sesi USB atau simulasi.</p>
         <div class="record-actions">
-          <button id="btnBoardRecord" class="btn btn-primary" onclick="toggleBoardRecording()" disabled hidden><span id="boardRecordAction">Rekam</span></button>
-          <a id="btnBoardDownload" class="btn btn-primary" href="/api/recording.csv" hidden>Unduh CSV</a>
-          <button id="btnRecordCsv" class="btn btn-primary" onclick="toggleCsvRecording()">Rekam CSV</button>
+          <button id="btnRecordCsv" class="btn btn-primary" onclick="toggleCsvRecording()" disabled>Rekam CSV</button>
+          <a id="downloadCsv" class="btn btn-primary" hidden>Unduh CSV</a>
         </div>
       </section>
     </div>
@@ -1665,12 +1663,15 @@ let demoTick = 0;
 
 let controlMode = 'DEFAULT'; // 'DEFAULT' | 'MANUAL'
 let chartPaused = false;
-let csvRecording = false;
-let csvRows = [];
 const boardMode = document.documentElement.dataset.transport === 'wifi';
-let boardRecording = null;
-let boardActionPending = false;
-let boardPollRevision = 0;
+const RECORD_SECONDS = 3600;
+const MAX_RECORD_ROWS = RECORD_SECONDS * 10;
+const CSV_HEADER = 'timestamp,uptime_ms,state,ctrl_mode,src_4s,ch1_v,ch1_i,ch1_w,dod_4s,src_3s,ch2_v,ch2_i,ch2_w,dod_3s,ch3_v,ch3_i,ch3_w,total_w,temp1_c,temp2_c,pv,sw_nuc,sw_jet,sw_ocr,sw_srv,warn_mask,fault_mask,sample_seq';
+let recording = null;
+let csvUrl = null;
+let telemetryTimer;
+let telemetryLive = false;
+let lastDisplayAt = -Infinity;
 
 const MAX_POINTS = 120; // ~60 detik @ 2 Hz
 const history = {
@@ -1721,12 +1722,7 @@ window.addEventListener('DOMContentLoaded', () => {
   drawAllCharts();
 
   if (boardMode) {
-    document.getElementById('boardRecordStatus').hidden = false;
-    document.querySelector('.board-record-info').hidden = false;
-    showRecordingStatus(null, 'Memeriksa penyimpanan');
-    document.getElementById('btnBoardRecord').hidden = false;
-    pollBoardTelemetry();
-    pollBoardRecording();
+    connectBoardTelemetry();
     window.addEventListener('resize', drawAllCharts);
     return;
   }
@@ -1759,88 +1755,50 @@ window.addEventListener('DOMContentLoaded', () => {
 // ============================================================================
 // DASHBOARD HOSTED BY THE ESP32
 // ============================================================================
-async function boardRequest(path, options = {}) {
-  return fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(4000), ...options });
+function connectBoardTelemetry() {
+  const stream = new EventSource('/api/stream');
+  stream.onmessage = ({ data }) => {
+    try {
+      receiveTelemetry(JSON.parse(data));
+    } catch (error) {
+      console.warn('Telemetri tidak valid', error);
+    }
+  };
+  stream.onerror = () => {
+    loseTelemetry('Koneksi Wi-Fi terputus');
+    if (stream.readyState === EventSource.CLOSED) setTimeout(connectBoardTelemetry, 2000);
+  };
 }
 
-async function pollBoardTelemetry() {
-  try {
-    const response = await boardRequest('/api/telemetry');
-    if (!response.ok) throw new Error();
-    const telemetry = await response.json();
-    if (telemetry.ms !== lastTelemetry?.ms || document.documentElement.dataset.telemetry === 'stale') {
-      delete document.documentElement.dataset.telemetry;
-      updateDashboard(telemetry);
-    }
-  } catch {
+function receiveTelemetry(sample) {
+  clearTimeout(telemetryTimer);
+  telemetryTimer = setTimeout(() => loseTelemetry('Telemetri terhenti'), 2000);
+  if (!telemetryLive) {
+    telemetryLive = true;
+    document.getElementById('btnRecordCsv').disabled = false;
+    if (!csvUrl) setText('recordStatus', 'Siap merekam');
+  }
+  if (recording) addCsvSample(sample);
+
+  // Record every message. Keep the graphs and other visual updates at 2 Hz.
+  const now = performance.now();
+  if (now - lastDisplayAt >= 450) {
+    lastDisplayAt = now;
+    delete document.documentElement.dataset.telemetry;
+    updateDashboard(sample);
+  }
+}
+
+function loseTelemetry(message) {
+  clearTimeout(telemetryTimer);
+  telemetryLive = false;
+  lastDisplayAt = -Infinity;
+  if (recording) stopCsvRecording(message);
+  document.getElementById('btnRecordCsv').disabled = true;
+  if (!csvUrl) setText('recordStatus', message);
+  if (boardMode) {
     document.documentElement.dataset.telemetry = 'stale';
     setText('sysStateBadge', lastTelemetry ? 'Data terakhir · terputus' : 'Menunggu data');
-  }
-  setTimeout(pollBoardTelemetry, 500);
-}
-
-function showRecordingStatus(status, message) {
-  boardRecording = status;
-  const button = document.getElementById('btnBoardRecord');
-  button.disabled = boardActionPending || !status?.available;
-  const active = Boolean(status?.recording);
-  const saved = Boolean(status?.samples && !active);
-  setText('boardRecordAction', active ? 'Hentikan' : saved ? 'Rekam baru' : 'Rekam');
-  button.classList.toggle('btn-primary', !saved && !active);
-  button.classList.toggle('btn-outline', saved || active);
-  document.getElementById('btnBoardDownload').hidden = !saved;
-  const samples = status?.samples ?? 0;
-  const seconds = Math.floor(samples / 2);
-  const time = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
-  setText('boardRecordTime', status ? time : '—');
-  document.getElementById('boardRecordProgress').value = samples;
-  const phase = message || (status?.error ? 'Galat penyimpanan'
-    : !status?.available ? 'Penyimpanan tidak tersedia'
-    : active ? 'Merekam' : saved ? 'Siap diunduh' : 'Siap merekam');
-  const badge = document.getElementById('boardRecordStatus');
-  if (badge.textContent !== phase) badge.textContent = phase;
-  badge.dataset.state = active ? 'recording' : saved ? 'saved' : 'idle';
-  setText('boardRecordDetail', samples ? `${samples.toLocaleString('id-ID')} sampel · 2 Hz` : '2 Hz · Tersimpan di ESP32');
-}
-
-async function pollBoardRecording() {
-  const revision = boardPollRevision;
-  try {
-    if (!boardActionPending) {
-      const response = await boardRequest('/api/recording');
-      if (!response.ok) throw new Error();
-      const status = await response.json();
-      if (revision === boardPollRevision && !boardActionPending) showRecordingStatus(status);
-    }
-  } catch {
-    if (revision === boardPollRevision && !boardActionPending) {
-      showRecordingStatus(null, 'Status rekaman tidak tersedia');
-    }
-  }
-  setTimeout(pollBoardRecording, 1000);
-}
-
-async function toggleBoardRecording() {
-  if (boardActionPending || !boardRecording?.available) return;
-  const stopping = boardRecording.recording;
-  const replacing = !stopping && boardRecording.samples > 0;
-  if (replacing && !confirm('Ganti rekaman sebelumnya? Unduh CSV terlebih dahulu jika masih diperlukan.')) return;
-
-  boardActionPending = true;
-  ++boardPollRevision;
-  showRecordingStatus(boardRecording);
-  try {
-    const action = stopping ? 'stop' : replacing ? 'start?replace=1' : 'start';
-    const response = await boardRequest(`/api/recording/${action}`, {
-      method: 'POST',
-      headers: { 'X-Brone-Recorder': '1' },
-    });
-    const status = await response.json();
-    boardActionPending = false;
-    showRecordingStatus(status, response.ok ? null : 'Perintah gagal. Periksa status rekaman.');
-  } catch {
-    boardActionPending = false;
-    showRecordingStatus(null, 'Koneksi terputus. Status akan diperbarui setelah tersambung.');
   }
 }
 
@@ -1892,6 +1850,7 @@ async function connectSerial() {
 
 async function disconnectSerial() {
   readLoopActive = false;
+  loseTelemetry('Koneksi USB terputus');
   try {
     if (writer) {
       await sendRaw('mode table');
@@ -1987,7 +1946,7 @@ function handleIncomingLine(line) {
         if (document.getElementById('chkShowRawJson').checked) {
           appendConsole('rx', line);
         }
-        updateDashboard(obj);
+        receiveTelemetry(obj);
         return;
       }
     } catch (_) {
@@ -2173,7 +2132,7 @@ function updateDashboard(d) {
     hideBanner();
   }
 
-  // --- Grafik & CSV Logger ---
+  // --- Grafik ---
   if (!chartPaused) {
     pushHistory(history.v1, d.ch1_nuc.v);
     pushHistory(history.v2, d.ch2_mcu.v);
@@ -2183,19 +2142,6 @@ function updateDashboard(d) {
     pushHistory(history.i3, d.ch3_srv.i);
     setText('sampleCount', `${history.v1.length} sampel`);
     drawAllCharts();
-  }
-
-  if (csvRecording) {
-    csvRows.push([
-      new Date().toISOString(),
-      d.ms, d.state, d.ctrl || controlMode,
-      d.ch1_nuc.src, d.ch1_nuc.v.toFixed(3), d.ch1_nuc.i.toFixed(3), d.ch1_nuc.p.toFixed(2), d.ch1_nuc.dod.toFixed(1),
-      d.ch2_mcu.src, d.ch2_mcu.v.toFixed(3), d.ch2_mcu.i.toFixed(3), d.ch2_mcu.p.toFixed(2), d.ch2_mcu.dod.toFixed(1),
-      d.ch3_srv.v.toFixed(3), d.ch3_srv.i.toFixed(3), d.ch3_srv.p.toFixed(2),
-      d.total_w.toFixed(2),
-      (t0 ?? -127).toFixed(2), (t1 ?? -127).toFixed(2),
-      d.pv, d.sw.nuc, d.sw.jet, d.sw.ocr, d.sw.srv, d.warn, d.fault
-    ].join(','));
   }
 }
 
@@ -2397,31 +2343,88 @@ function clearCharts() {
   drawAllCharts();
 }
 
-function toggleCsvRecording() {
-  const btn = document.getElementById('btnRecordCsv');
-  if (!csvRecording) {
-    csvRows = [
-      'timestamp,uptime_ms,state,ctrl_mode,src_4s,ch1_v,ch1_i,ch1_w,dod_4s,src_3s,ch2_v,ch2_i,ch2_w,dod_3s,ch3_v,ch3_i,ch3_w,total_w,temp1_c,temp2_c,pv,sw_nuc,sw_jet,sw_ocr,sw_srv,warn_mask,fault_mask'
-    ];
-    csvRecording = true;
-    btn.textContent = 'Hentikan dan unduh CSV';
-    btn.classList.add('btn-recording');
-    appendConsole('sys', 'Perekaman CSV dimulai...');
-  } else {
-    csvRecording = false;
-    btn.textContent = 'Rekam CSV';
-    btn.classList.remove('btn-recording');
-    if (csvRows.length > 1) {
-      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `BMS_BRONE_log_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      appendConsole('sys', `File CSV diunduh (${csvRows.length - 1} baris data).`);
+function addCsvSample(d) {
+  const session = recording;
+  const sequence = d.seq ?? d.ms;
+  if (session.lastSequence != null) {
+    const steps = (sequence - session.lastSequence) >>> 0;
+    if (steps === 0) return;
+    if (steps > 0x7fffffff || ((d.ms - session.lastMs) >>> 0) > 0x7fffffff) {
+      stopCsvRecording('Perangkat dimulai ulang');
+      return;
     }
+    if (d.seq != null) session.missed += steps - 1;
   }
+  session.startMs ??= d.ms;
+  session.lastSequence = sequence;
+  session.lastMs = d.ms;
+  session.seconds = ((d.ms - session.startMs) >>> 0) / 1000;
+  if (session.seconds >= RECORD_SECONDS) {
+    stopCsvRecording();
+    return;
+  }
+
+  session.rows.push([
+    new Date().toISOString(),
+    d.ms, d.state, d.ctrl || controlMode,
+    d.ch1_nuc.src, d.ch1_nuc.v.toFixed(3), d.ch1_nuc.i.toFixed(3), d.ch1_nuc.p.toFixed(2), d.ch1_nuc.dod.toFixed(1),
+    d.ch2_mcu.src, d.ch2_mcu.v.toFixed(3), d.ch2_mcu.i.toFixed(3), d.ch2_mcu.p.toFixed(2), d.ch2_mcu.dod.toFixed(1),
+    d.ch3_srv.v.toFixed(3), d.ch3_srv.i.toFixed(3), d.ch3_srv.p.toFixed(2),
+    d.total_w.toFixed(2),
+    (d.temp_c?.[0] ?? -127).toFixed(2), (d.temp_c?.[1] ?? -127).toFixed(2),
+    d.pv, d.sw.nuc, d.sw.jet, d.sw.ocr, d.sw.srv, d.warn, d.fault, d.seq ?? ''
+  ].join(','));
+
+  if (session.rows.length === 1 || session.rows.length % 5 === 0) showCsvProgress(session);
+  if (session.rows.length >= MAX_RECORD_ROWS) stopCsvRecording();
+}
+
+function showCsvProgress(session) {
+  const seconds = Math.floor(Math.min(session.seconds, RECORD_SECONDS));
+  const time = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
+  setText('recordTime', time);
+  document.getElementById('recordProgress').value = seconds;
+  const missed = session.missed ? ` · ${session.missed.toLocaleString('id-ID')} sampel terlewat` : '';
+  setText('recordDetail', `${session.rows.length.toLocaleString('id-ID')} sampel${missed}`);
+}
+
+function toggleCsvRecording() {
+  if (recording) {
+    stopCsvRecording();
+    return;
+  }
+  if (!telemetryLive) return;
+  if (csvUrl && !confirm('Ganti rekaman sebelumnya? Unduh CSV terlebih dahulu jika masih diperlukan.')) return;
+  if (csvUrl) URL.revokeObjectURL(csvUrl);
+  csvUrl = null;
+  document.getElementById('downloadCsv').hidden = true;
+  recording = { rows: [], seconds: 0, missed: 0 };
+  showCsvProgress(recording);
+  const button = document.getElementById('btnRecordCsv');
+  button.textContent = 'Hentikan';
+  button.classList.add('btn-recording');
+  document.getElementById('recordStatus').dataset.state = 'recording';
+  setText('recordStatus', 'Merekam');
+}
+
+function stopCsvRecording(message = '') {
+  const session = recording;
+  recording = null;
+  const button = document.getElementById('btnRecordCsv');
+  button.textContent = 'Rekam CSV';
+  button.classList.remove('btn-recording');
+  showCsvProgress(session);
+
+  if (session.rows.length) {
+    const blob = new Blob([[CSV_HEADER, ...session.rows].join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    csvUrl = URL.createObjectURL(blob);
+    const link = document.getElementById('downloadCsv');
+    link.href = csvUrl;
+    link.download = `BMS_BRONE_log_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+    link.hidden = false;
+  }
+  document.getElementById('recordStatus').dataset.state = csvUrl ? 'saved' : 'idle';
+  setText('recordStatus', [message, csvUrl ? 'CSV siap diunduh' : 'Belum ada sampel'].filter(Boolean).join(' · '));
 }
 
 // ============================================================================
@@ -2464,7 +2467,7 @@ function startDemoMode() {
     const i2 = inPre ? 0.02 : ((simState.sw.jet || simState.sw.ocr) ? 1.40 + Math.abs(wave) * 0.35 : 0.01);
     const i3 = inPre ? 0.01 : (simState.sw.srv ? 2.60 + Math.abs(Math.cos(demoTick * 0.3)) * 1.4 : 0.01);
 
-    updateDashboard({
+    receiveTelemetry({
       ms: elapsedMs,
       state: inPre ? 'PRE_CHECK' : 'RUNNING',
       pre_rem_ms: inPre ? Math.max(0, simState.preMs - elapsedMs) : 0,
@@ -2487,6 +2490,7 @@ function startDemoMode() {
 
 function stopDemoMode() {
   demoMode = false;
+  loseTelemetry('Simulasi dihentikan');
   if (demoTimer) clearInterval(demoTimer);
   demoTimer = null;
   setConnUI('offline', 'TERPUTUS');

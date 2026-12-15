@@ -184,7 +184,7 @@ constexpr float TEMP_RECOVERY_C        = 60.0f;   // Hysteresis recovery (°C)
 // ============================================================================
 constexpr uint32_t PRE_START_CHECK_MS        = 5000;  // Delay 5 detik cek tegangan & short sebelum MOSFET ON
 constexpr uint32_t SAMPLE_INTERVAL_MS        = 100;   // 10 Hz INA3221 sampling & protection check
-constexpr uint32_t TELEMETRY_INTERVAL_MS     = 500;   // 2 Hz Serial telemetry printout
+constexpr uint32_t TELEMETRY_INTERVAL_MS     = 500;   // 2 Hz console tables and RS-485 telemetry
 constexpr uint32_t TEMP_INTERVAL_MS          = 1000;  // 1 Hz DS18B20 temperature update
 constexpr uint32_t BOOT_STAGGER_DELAY_MS     = 250;   // Delay between turning on each load at boot
 

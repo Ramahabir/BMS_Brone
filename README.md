@@ -2,8 +2,8 @@
 
 Native ESP-IDF firmware for the BRONE V2 power board. The ESP32-S3 reads the
 INA3221 and DS18B20 sensors, manages four MOSFET load switches, and hosts a
-local Wi-Fi dashboard. The board can record telemetry to flash and export it
-as CSV.
+local Wi-Fi dashboard. It streams power telemetry at 10 Hz so the connected
+phone or laptop can record it as CSV.
 
 ## Build and upload
 
@@ -20,7 +20,7 @@ pio device monitor --port COM7 --baud 115200
 
 Replace `COM7` with your board's USB port. Close the serial monitor before
 uploading again. Standard uploads write the firmware and partition table.
-A full-chip erase also clears saved settings, Wi-Fi credentials, and recordings.
+A full-chip erase also clears saved settings and Wi-Fi credentials.
 
 ## Open the dashboard
 
@@ -47,16 +47,25 @@ requests JSON telemetry automatically and works offline.
 
 ## Record telemetry
 
-- Select **Rekam** to start. The ESP32 records at **2 Hz** for up to **one hour**
-  or **7,200 samples**, even if the browser disconnects.
-- Select **Hentikan** to stop early. Once recording stops, select **Unduh CSV**.
-- The latest saved recording can be downloaded after reboot. An active session
-  stops on reboot, and a sudden power loss can lose recent samples between
-  flash syncs, which occur every eight seconds during normal recording.
-- **Rekam baru** asks for confirmation before replacing the previous recording.
+1. Open the Wi-Fi dashboard on your phone or laptop, or connect the USB dashboard
+   on your laptop.
+2. Select **Rekam CSV**. Each session lasts up to one hour or 36,000 samples.
+3. Select **Hentikan**, then **Unduh CSV** to save the file on that device.
 
-CSV timestamps are relative to the session start and device boot. The firmware
-does not assign wall-clock timestamps.
+Keep the dashboard open and the device connected while recording. The browser
+holds the recording in memory until you download it. If the link drops, the
+browser stops recording and makes the rows it received available for download.
+Reloading or closing the page clears its recording. The ESP32 keeps only the
+latest sample for transmission and makes no telemetry writes to flash.
+Recordings from older firmware can be exported using that firmware before upgrading.
+
+The CSV's `timestamp` is assigned by the browser on receipt. The board provides
+`uptime_ms` and `sample_seq`, which let you check timing and detect missed samples.
+Voltage and current are sampled every 100 ms. The DS18B20 updates at 1 Hz, so
+successive rows can share the same temperature. Charts refresh about twice a second.
+
+Run `python tools/embed_dashboard.py` after editing `index.html` to update the
+dashboard embedded in the firmware.
 
 ## Source layout
 
@@ -66,14 +75,13 @@ does not assign wall-clock timestamps.
 | [`src/main.cpp`](src/main.cpp) | Startup, load sequencing, protection logic, RS-485, and USB commands |
 | [`src/ina3221_driver.h`](src/ina3221_driver.h) and [`src/ds18b20_driver.h`](src/ds18b20_driver.h) | Voltage, current, and temperature sensor drivers |
 | [`src/native_platform.h`](src/native_platform.h) | ESP-IDF hardware access and NVS settings |
-| [`src/brone_ap.h`](src/brone_ap.h) | Wi-Fi access point, HTTP endpoints, LittleFS recorder, and CSV streaming |
+| [`src/brone_ap.h`](src/brone_ap.h) | Wi-Fi access point and live telemetry stream |
 | [`src/dashboard_assets.h`](src/dashboard_assets.h) | Embedded dashboard HTML, CSS, and JavaScript |
-| [`partitions.csv`](partitions.csv) | 4 MB flash layout with a dedicated 1,088 KiB LittleFS log partition |
+| [`partitions.csv`](partitions.csv) | 4 MB flash layout with the legacy log partition reserved |
 
 ## Bench verification
 
-The native firmware was built with ESP-IDF 6.1.0 and tested on a 4 MB ESP32-S3.
-The AP served the dashboard and live telemetry. A short recording produced 13
-CSV data rows, and the CSV was still available after reboot. The board reported
-no valid DS18B20 readings during that test. A full one-hour run and protection
-cutoff under load have yet to be verified.
+This branch builds with ESP-IDF 6.1.0. On a bench, record for 60 seconds over
+Wi-Fi and USB and check for about 600 data rows, 100 ms uptime steps, and any
+sample sequence gaps. Disconnect while recording to check that the completed
+portion remains downloadable in the browser.
