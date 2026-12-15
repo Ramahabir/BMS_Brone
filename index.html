@@ -1672,7 +1672,8 @@ let boardRecording = null;
 let boardActionPending = false;
 let boardPollRevision = 0;
 
-const MAX_POINTS = 120; // ~60 detik @ 2 Hz
+const LIVE_TELEMETRY_INTERVAL_MS = 100;
+const MAX_POINTS = 600; // ~60 detik @ 10 Hz
 const history = {
   v1: [], v2: [], v3: [],
   i1: [], i2: [], i3: [],
@@ -1764,6 +1765,7 @@ async function boardRequest(path, options = {}) {
 }
 
 async function pollBoardTelemetry() {
+  const startedAt = performance.now();
   try {
     const response = await boardRequest('/api/telemetry');
     if (!response.ok) throw new Error();
@@ -1776,7 +1778,8 @@ async function pollBoardTelemetry() {
     document.documentElement.dataset.telemetry = 'stale';
     setText('sysStateBadge', lastTelemetry ? 'Data terakhir · terputus' : 'Menunggu data');
   }
-  setTimeout(pollBoardTelemetry, 500);
+  const elapsed = performance.now() - startedAt;
+  setTimeout(pollBoardTelemetry, Math.max(0, LIVE_TELEMETRY_INTERVAL_MS - elapsed));
 }
 
 function showRecordingStatus(status, message) {

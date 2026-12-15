@@ -48,8 +48,9 @@ requests JSON telemetry automatically and works offline.
 ## Record telemetry
 
 - Select **Rekam** to start. The ESP32 records at **10 Hz** for up to **one hour**
-  or **36,000 samples**, even if the browser disconnects. Live telemetry updates
-  at 2 Hz. The recorder stores the latest sensor readings each interval.
+  or **36,000 samples**, even if the browser disconnects. USB and Wi-Fi telemetry
+  also publish at 10 Hz. Telemetry and recordings use the latest available
+  sensor readings, which can repeat between hardware conversions.
 - Select **Hentikan** to stop early. Once recording stops, select **Unduh CSV**.
 - The latest saved recording can be downloaded after reboot. An active session
   stops on reboot, and a sudden power loss can lose recent samples between
