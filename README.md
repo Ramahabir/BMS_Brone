@@ -47,8 +47,10 @@ requests JSON telemetry automatically and works offline.
 
 ## Record telemetry
 
-- Select **Rekam** to start. The ESP32 records at **2 Hz** for up to **one hour**
-  or **7,200 samples**, even if the browser disconnects.
+- Select **Rekam** to start. The ESP32 records at **10 Hz** for up to **one hour**
+  or **36,000 samples**, even if the browser disconnects. USB and Wi-Fi telemetry
+  also publish at 10 Hz. Telemetry and recordings use the latest available
+  sensor readings, which can repeat between hardware conversions.
 - Select **Hentikan** to stop early. Once recording stops, select **Unduh CSV**.
 - The latest saved recording can be downloaded after reboot. An active session
   stops on reboot, and a sudden power loss can lose recent samples between
@@ -57,6 +59,11 @@ requests JSON telemetry automatically and works offline.
 
 CSV timestamps are relative to the session start and device boot. The firmware
 does not assign wall-clock timestamps.
+
+When upgrading from the 2 Hz layout, export the old CSV before uploading. The
+LittleFS partition moves to `0x160000`. Erase the new log region (offset
+`0x160000`, length `0x2A0000`) before the first boot with the new layout so the
+firmware can initialize it. Erasing only this region preserves NVS settings.
 
 ## Source layout
 
@@ -68,7 +75,7 @@ does not assign wall-clock timestamps.
 | [`src/native_platform.h`](src/native_platform.h) | ESP-IDF hardware access and NVS settings |
 | [`src/brone_ap.h`](src/brone_ap.h) | Wi-Fi access point, HTTP endpoints, LittleFS recorder, and CSV streaming |
 | [`src/dashboard_assets.h`](src/dashboard_assets.h) | Embedded dashboard HTML, CSS, and JavaScript |
-| [`partitions.csv`](partitions.csv) | 4 MB flash layout with a dedicated 1,088 KiB LittleFS log partition |
+| [`partitions.csv`](partitions.csv) | 4 MB flash layout with a dedicated 2,688 KiB LittleFS log partition |
 
 ## Bench verification
 
