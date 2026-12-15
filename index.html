@@ -1776,15 +1776,21 @@ window.addEventListener('DOMContentLoaded', () => {
 // DASHBOARD HOSTED BY THE ESP32
 // ============================================================================
 async function boardRequest(path, options = {}) {
-  return fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(4000), ...options });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const response = await fetch(path, { ...options, cache: 'no-store', signal: controller.signal });
+    return { ok: response.ok, data: await response.json() };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function pollBoardTelemetry() {
   const startedAt = performance.now();
   try {
-    const response = await boardRequest('/api/telemetry');
-    if (!response.ok) throw new Error();
-    const telemetry = await response.json();
+    const { ok, data: telemetry } = await boardRequest('/api/telemetry');
+    if (!ok) throw new Error();
     if (telemetry.ms !== lastTelemetry?.ms || document.documentElement.dataset.telemetry === 'stale') {
       delete document.documentElement.dataset.telemetry;
       updateDashboard(telemetry);
@@ -1829,9 +1835,8 @@ async function pollBoardRecording() {
   const revision = boardPollRevision;
   try {
     if (!boardActionPending) {
-      const response = await boardRequest('/api/recording');
-      if (!response.ok) throw new Error();
-      const status = await response.json();
+      const { ok, data: status } = await boardRequest('/api/recording');
+      if (!ok) throw new Error();
       if (revision === boardPollRevision && !boardActionPending) showRecordingStatus(status);
     }
   } catch {
@@ -1853,13 +1858,12 @@ async function toggleBoardRecording() {
   showRecordingStatus(boardRecording);
   try {
     const action = stopping ? 'stop' : replacing ? 'start?replace=1' : 'start';
-    const response = await boardRequest(`/api/recording/${action}`, {
+    const { ok, data: status } = await boardRequest(`/api/recording/${action}`, {
       method: 'POST',
       headers: { 'X-Brone-Recorder': '1' },
     });
-    const status = await response.json();
     boardActionPending = false;
-    showRecordingStatus(status, response.ok ? null : 'Perintah gagal. Periksa status rekaman.');
+    showRecordingStatus(status, ok ? null : 'Perintah gagal. Periksa status rekaman.');
   } catch {
     boardActionPending = false;
     showRecordingStatus(null, 'Koneksi terputus. Status akan diperbarui setelah tersambung.');
